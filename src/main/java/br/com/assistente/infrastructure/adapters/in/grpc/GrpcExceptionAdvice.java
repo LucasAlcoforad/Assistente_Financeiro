@@ -1,0 +1,26 @@
+package br.com.assistente.infrastructure.adapters.in.grpc;
+
+import br.com.assistente.domain.exception.RegraNegocioException;
+import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
+import io.grpc.Status;
+import net.devh.boot.grpc.server.advice.GrpcAdvice;
+import net.devh.boot.grpc.server.advice.GrpcExceptionHandler;
+
+@GrpcAdvice
+public class GrpcExceptionAdvice {
+
+    @GrpcExceptionHandler(UsuarioNaoEncontradoException.class)
+    public Status handleUsuarioNaoEncontrado(UsuarioNaoEncontradoException ex) {
+        return Status.NOT_FOUND.withDescription(ex.getMessage());
+    }
+
+    @GrpcExceptionHandler(RegraNegocioException.class)
+    public Status handleRegraNegocio(RegraNegocioException ex) {
+        return Status.INVALID_ARGUMENT.withDescription(ex.getMessage());
+    }
+
+    @GrpcExceptionHandler(IllegalArgumentException.class)
+    public Status handleIllegalArgument(IllegalArgumentException ex) {
+        return Status.INVALID_ARGUMENT.withDescription(ex.getMessage());
+    }
+}

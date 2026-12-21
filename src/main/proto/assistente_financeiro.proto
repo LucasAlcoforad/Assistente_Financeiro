@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package br.com.assistente.grpc;
+
+option java_multiple_files = true;
+option java_package = "br.com.assistente.infrastructure.adapters.in.grpc.proto";
+option java_outer_classname = "AssistenteFinanceiroProto";
+
+enum TipoFluxoProto {
+  TIPO_FLUXO_UNSPECIFIED = 0;
+  ENTRADA = 1;
+  SAIDA = 2;
+}
+
+enum FrequenciaProto {
+  FREQUENCIA_UNSPECIFIED = 0;
+  DIARIO = 1;
+  MENSAL = 2;
+}
+
+enum TipoRecorrenciaProto {
+  TIPO_RECORRENCIA_UNSPECIFIED = 0;
+  INDEFINIDO = 1;
+  PARCELADO = 2;
+}
+
+message VazioRequest {}
+
+// ==================== UsuarioGrpcService ====================
+
+service UsuarioGrpcService {
+  rpc RegistrarUsuario (RegistrarUsuarioRequest) returns (UsuarioResponse);
+  rpc ObterResumoDiario (VazioRequest) returns (ResumoDiarioResponse);
+}
+
+message RegistrarUsuarioRequest {
+  string nome = 1;
+  optional int64 saldo_total_centavos = 2;
+}
+
+message UsuarioResponse {
+  int64 id = 1;
+  int64 id_telegram = 2;
+  string nome = 3;
+  int64 saldo_total_centavos = 4;
+  string data_referencia = 5;
+  int64 total_gasto_hoje_centavos = 6;
+  int64 total_ganho_hoje_centavos = 7;
+}
+
+message ResumoDiarioResponse {
+  int64 id_telegram = 1;
+  int64 saldo_total_centavos = 2;
+  int64 saldo_livre_centavos = 3;
+  int64 cota_diaria_base_centavos = 4;
+  int64 saldo_diario_restante_hoje_centavos = 5;
+  int64 total_gasto_hoje_centavos = 6;
+  int64 total_ganho_hoje_centavos = 7;
+  int32 dias_restantes_mes = 8;
+  string data_referencia = 9;
+}
+
+// ==================== LancamentoGrpcService ====================
+
+service LancamentoGrpcService {
+  rpc CriarLancamento (CriarLancamentoRequest) returns (LancamentoResponse);
+  rpc ListarLancamentosHoje (VazioRequest) returns (ListarLancamentosResponse);
+}
+
+message CriarLancamentoRequest {
+  int64 valor_centavos = 1;
+  TipoFluxoProto tipo_fluxo = 2;
+  FrequenciaProto frequencia = 3;
+  optional string descricao = 4;
+  optional int64 id_compromisso_origem = 5;
+}
+
+message LancamentoResponse {
+  int64 id = 1;
+  int64 usuario_id = 2;
+  TipoFluxoProto tipo_fluxo = 3;
+  FrequenciaProto frequencia = 4;
+  int64 valor_centavos = 5;
+  string descricao = 6;
+  string data_lancamento = 7;
+  optional int64 id_compromisso_origem = 8;
+}
+
+message ListarLancamentosResponse {
+  repeated LancamentoResponse lancamentos = 1;
+}
+
+// ==================== CompromissoGrpcService ====================
+
+service CompromissoGrpcService {
+  rpc CriarCompromisso (CriarCompromissoRequest) returns (CompromissoResponse);
+  rpc ListarCompromissosAtivos (VazioRequest) returns (ListarCompromissosResponse);
+}
+
+message CriarCompromissoRequest {
+  string descricao = 1;
+  int64 valor_centavos = 2;
+  TipoFluxoProto tipo_fluxo = 3;
+  TipoRecorrenciaProto tipo_recorrencia = 4;
+  optional int32 parcelas_totais = 5;
+  optional int32 dia_vencimento = 6;
+}
+
+message CompromissoResponse {
+  int64 id = 1;
+  int64 usuario_id = 2;
+  string descricao = 3;
+  int64 valor_centavos = 4;
+  TipoFluxoProto tipo_fluxo = 5;
+  TipoRecorrenciaProto tipo_recorrencia = 6;
+  optional int32 parcelas_totais = 7;
+  optional int32 parcelas_restantes = 8;
+  optional int32 dia_vencimento = 9;
+  bool ativo = 10;
+  string data_inicio = 11;
+}
+
+message ListarCompromissosResponse {
+  repeated CompromissoResponse compromissos = 1;
+}
