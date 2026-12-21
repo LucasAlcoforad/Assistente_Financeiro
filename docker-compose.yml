@@ -1,0 +1,90 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    env_file:
+      - .env
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Defina ORACLE_PASSWORD no arquivo .env}
+      APP_USER: ${ORACLE_USER:?Defina ORACLE_USER no arquivo .env}
+      APP_USER_PASSWORD: ${ORACLE_PASSWORD:?Defina ORACLE_PASSWORD no arquivo .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+    networks:
+      - pennyworth-net
+    healthcheck:
+      test: ["CMD", "/opt/oracle/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    env_file:
+      - .env
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Defina REDIS_PASSWORD no arquivo .env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Defina REDIS_PASSWORD no arquivo .env}
+    volumes:
+      - redis_data:/data
+    networks:
+      - pennyworth-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    depends_on:
+      oracle:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SERVER_PORT: ${SERVER_PORT:-8080}
+      GRPC_PORT: ${GRPC_PORT:-9090}
+      ORACLE_JDBC_URL: ${ORACLE_JDBC_URL:-jdbc:oracle:thin:@oracle:1521/FREEPDB1}
+      ORACLE_USER: ${ORACLE_USER:?Defina ORACLE_USER no arquivo .env}
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?Defina ORACLE_PASSWORD no arquivo .env}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Defina REDIS_PASSWORD no arquivo .env}
+      BOT_SERVICE_TOKEN: ${BOT_SERVICE_TOKEN:?Defina BOT_SERVICE_TOKEN no arquivo .env}
+      FLYWAY_MIGRATE: ${FLYWAY_MIGRATE:-true}
+      ALLOW_DATE_OVERRIDE: ${ALLOW_DATE_OVERRIDE:-false}
+      TZ: America/Sao_Paulo
+    ports:
+      # Máscara de bind no host (127.0.0.1) para impedir o Docker de expor em 0.0.0.0 burlando o firewall do servidor
+      - "${BIND_HOST:-127.0.0.1}:${SERVER_PORT:-8080}:8080"
+      - "${BIND_HOST:-127.0.0.1}:${GRPC_PORT:-9090}:9090"
+    networks:
+      - pennyworth-net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/openapi"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+networks:
+  pennyworth-net:
+    name: pennyworth-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${PENNYWORTH_SUBNET:-172.28.0.0/24}
+
+volumes:
+  oracle_data:
+  redis_data:
