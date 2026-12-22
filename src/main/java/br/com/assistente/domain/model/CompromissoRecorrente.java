@@ -115,4 +115,22 @@ public class CompromissoRecorrente {
     public void desativar() {
         this.ativo = false;
     }
+
+    public void atualizar(String novaDescricao, BigDecimal novoValor, Integer novoDiaVencimento, Integer novasParcelasRestantes) {
+        if (novaDescricao != null) {
+            this.descricao = novaDescricao;
+        }
+        if (novoValor != null) {
+            this.valor = novoValor;
+        }
+        if (novoDiaVencimento != null) {
+            this.diaVencimento = novoDiaVencimento;
+        }
+        if (novasParcelasRestantes != null && tipoRecorrencia == TipoRecorrencia.PARCELADO) {
+            this.parcelasRestantes = novasParcelasRestantes;
+            if (this.parcelasTotais == null || novasParcelasRestantes > this.parcelasTotais) {
+                this.parcelasTotais = novasParcelasRestantes;
+            }
+        }
+    }
 }

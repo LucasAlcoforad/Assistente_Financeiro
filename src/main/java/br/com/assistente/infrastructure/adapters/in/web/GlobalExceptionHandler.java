@@ -1,5 +1,6 @@
 package br.com.assistente.infrastructure.adapters.in.web;
 
+import br.com.assistente.domain.exception.CompromissoNaoEncontradoException;
 import br.com.assistente.domain.exception.RegraNegocioException;
 import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UsuarioNaoEncontradoException.class)
     public ResponseEntity<Map<String, String>> handleUsuarioNaoEncontrado(UsuarioNaoEncontradoException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", ex.getMessage()));
+    }
+
+    @ExceptionHandler(CompromissoNaoEncontradoException.class)
+    public ResponseEntity<Map<String, String>> handleCompromissoNaoEncontrado(CompromissoNaoEncontradoException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", ex.getMessage()));
     }
 

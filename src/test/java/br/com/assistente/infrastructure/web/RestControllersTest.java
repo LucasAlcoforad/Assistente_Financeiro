@@ -4,8 +4,10 @@ import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import br.com.assistente.domain.model.CompromissoRecorrente;
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.model.Usuario;
+import br.com.assistente.domain.ports.in.AtualizarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.in.CriarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.in.CriarLancamentoUseCase;
+import br.com.assistente.domain.ports.in.DesativarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.in.ObterResumoDiarioUseCase;
 import br.com.assistente.domain.ports.in.RegistrarUsuarioUseCase;
 import br.com.assistente.domain.ports.out.CompromissoRepositoryPort;
@@ -55,6 +57,10 @@ class RestControllersTest {
     private CriarLancamentoUseCase criarLancamentoUseCase;
     @MockitoBean
     private CriarCompromissoRecorrenteUseCase criarCompromissoRecorrenteUseCase;
+    @MockitoBean
+    private AtualizarCompromissoRecorrenteUseCase atualizarCompromissoRecorrenteUseCase;
+    @MockitoBean
+    private DesativarCompromissoRecorrenteUseCase desativarCompromissoRecorrenteUseCase;
     @MockitoBean
     private LancamentoRepositoryPort lancamentoRepository;
     @MockitoBean

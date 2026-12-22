@@ -95,6 +95,20 @@ message ListarLancamentosResponse {
 service CompromissoGrpcService {
   rpc CriarCompromisso (CriarCompromissoRequest) returns (CompromissoResponse);
   rpc ListarCompromissosAtivos (VazioRequest) returns (ListarCompromissosResponse);
+  rpc AtualizarCompromisso (AtualizarCompromissoRequest) returns (CompromissoResponse);
+  rpc DesativarCompromisso (DesativarCompromissoRequest) returns (CompromissoResponse);
+}
+
+message AtualizarCompromissoRequest {
+  int64 compromisso_id = 1;
+  optional string descricao = 2;
+  optional int64 valor_centavos = 3;
+  optional int32 dia_vencimento = 4;
+  optional int32 parcelas_restantes = 5;
+}
+
+message DesativarCompromissoRequest {
+  int64 compromisso_id = 1;
 }
 
 message CriarCompromissoRequest {

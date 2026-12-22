@@ -4,7 +4,9 @@ import br.com.assistente.infrastructure.adapters.out.persistence.entity.Compromi
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface SpringCompromissoJpaRepository extends JpaRepository<CompromissoRecorrenteEntity, Long> {
     List<CompromissoRecorrenteEntity> findByUsuarioIdAndAtivoTrue(Long usuarioId);
+    Optional<CompromissoRecorrenteEntity> findByIdAndUsuarioId(Long id, Long usuarioId);
 }

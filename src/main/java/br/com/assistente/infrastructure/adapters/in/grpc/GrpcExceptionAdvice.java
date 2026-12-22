@@ -1,5 +1,6 @@
 package br.com.assistente.infrastructure.adapters.in.grpc;
 
+import br.com.assistente.domain.exception.CompromissoNaoEncontradoException;
 import br.com.assistente.domain.exception.RegraNegocioException;
 import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import io.grpc.Status;
@@ -11,6 +12,11 @@ public class GrpcExceptionAdvice {
 
     @GrpcExceptionHandler(UsuarioNaoEncontradoException.class)
     public Status handleUsuarioNaoEncontrado(UsuarioNaoEncontradoException ex) {
+        return Status.NOT_FOUND.withDescription(ex.getMessage());
+    }
+
+    @GrpcExceptionHandler(CompromissoNaoEncontradoException.class)
+    public Status handleCompromissoNaoEncontrado(CompromissoNaoEncontradoException ex) {
         return Status.NOT_FOUND.withDescription(ex.getMessage());
     }
 
