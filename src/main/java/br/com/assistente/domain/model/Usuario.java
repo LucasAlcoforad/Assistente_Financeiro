@@ -57,6 +57,22 @@ public class Usuario {
         }
     }
 
+    public void reverterLancamento(Lancamento lancamento, boolean ehDaDataReferenciaAtual) {
+        BigDecimal valor = lancamento.getValor().setScale(2, RoundingMode.HALF_UP);
+
+        if (lancamento.getTipoFluxo() == TipoFluxo.SAIDA) {
+            this.saldoTotal = this.saldoTotal.add(valor);
+            if (ehDaDataReferenciaAtual && lancamento.getFrequencia() == Frequencia.DIARIO) {
+                this.totalGastoHoje = this.totalGastoHoje.subtract(valor).max(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            }
+        } else if (lancamento.getTipoFluxo() == TipoFluxo.ENTRADA) {
+            this.saldoTotal = this.saldoTotal.subtract(valor);
+            if (ehDaDataReferenciaAtual && lancamento.getFrequencia() == Frequencia.DIARIO) {
+                this.totalGanhoHoje = this.totalGanhoHoje.subtract(valor).max(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+    }
+
     public boolean processarRollover(LocalDate hoje, List<CompromissoRecorrente> compromissos) {
         if (!hoje.isAfter(this.dataReferencia)) {
             return false;
@@ -93,6 +109,7 @@ public class Usuario {
                                 Frequencia.MENSAL,
                                 compromisso.getValor(),
                                 compromisso.getDescricao(),
+                                compromisso.getCategoria(),
                                 vencimento.atStartOfDay(),
                                 compromisso.getId()
                         );

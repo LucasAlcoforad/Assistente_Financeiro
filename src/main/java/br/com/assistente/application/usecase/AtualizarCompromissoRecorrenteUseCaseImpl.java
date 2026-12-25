@@ -1,6 +1,6 @@
 package br.com.assistente.application.usecase;
 
-import br.com.assistente.domain.exception.CompromissoNaoEncontradoException;
+import br.com.assistente.domain.exception.RecursoNaoEncontradoException;
 import br.com.assistente.domain.exception.RegraNegocioException;
 import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import br.com.assistente.domain.model.CompromissoRecorrente;
@@ -23,8 +23,8 @@ public class AtualizarCompromissoRecorrenteUseCaseImpl implements AtualizarCompr
     private final CachePort cachePort;
 
     public AtualizarCompromissoRecorrenteUseCaseImpl(UsuarioRepositoryPort usuarioRepository,
-                                                     CompromissoRepositoryPort compromissoRepository,
-                                                     CachePort cachePort) {
+                                                    CompromissoRepositoryPort compromissoRepository,
+                                                    CachePort cachePort) {
         this.usuarioRepository = usuarioRepository;
         this.compromissoRepository = compromissoRepository;
         this.cachePort = cachePort;
@@ -33,56 +33,67 @@ public class AtualizarCompromissoRecorrenteUseCaseImpl implements AtualizarCompr
     @Override
     @Transactional
     public CompromissoRecorrente executar(AtualizarCompromissoCommand command) {
-        if (command == null) {
-            throw new RegraNegocioException("Comando de atualização não pode ser nulo.");
+        if (command == null || command.idTelegram() == null || command.idCompromisso() == null) {
+            throw new RegraNegocioException("ID do Telegram e ID do compromisso são obrigatórios.");
         }
-        if (command.idTelegram() == null) {
-            throw new RegraNegocioException("ID do Telegram é obrigatório.");
+        if (command.descricao() == null || command.descricao().isBlank()) {
+            throw new RegraNegocioException("Descrição do compromisso é obrigatória.");
         }
-        if (command.compromissoId() == null || command.compromissoId() <= 0) {
-            throw new RegraNegocioException("ID do compromisso inválido.");
+        if (command.descricao().trim().length() > 255) {
+            throw new RegraNegocioException("Descrição do compromisso deve ter no máximo 255 caracteres.");
         }
-        if (command.descricao() == null && command.valor() == null
-                && command.diaVencimento() == null && command.parcelasRestantes() == null) {
-            throw new RegraNegocioException("Informe ao menos um campo para atualizar.");
+        if (command.categoria() != null && command.categoria().trim().length() > 100) {
+            throw new RegraNegocioException("Categoria do compromisso deve ter no máximo 100 caracteres.");
         }
-
-        String descricaoLimpa = null;
-        if (command.descricao() != null) {
-            descricaoLimpa = command.descricao().trim();
-            if (descricaoLimpa.isEmpty()) {
-                throw new RegraNegocioException("Descrição do compromisso não pode ser vazia.");
-            }
-            if (descricaoLimpa.length() > 255) {
-                throw new RegraNegocioException("Descrição do compromisso deve ter no máximo 255 caracteres.");
-            }
-        }
-        if (command.valor() != null && command.valor().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.valor() == null || command.valor().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RegraNegocioException("O valor do compromisso deve ser maior que zero.");
+        }
+        if (command.tipoFluxo() == null) {
+            throw new RegraNegocioException("O tipo de fluxo é obrigatório.");
+        }
+        if (command.tipoRecorrencia() == null) {
+            throw new RegraNegocioException("O tipo de recorrência é obrigatório.");
         }
         if (command.diaVencimento() != null && (command.diaVencimento() < 1 || command.diaVencimento() > 31)) {
             throw new RegraNegocioException("Dia de vencimento deve estar entre 1 e 31.");
         }
-        if (command.parcelasRestantes() != null && command.parcelasRestantes() <= 0) {
-            throw new RegraNegocioException("Parcelas restantes deve ser maior que zero.");
+        if (command.tipoRecorrencia() == TipoRecorrencia.PARCELADO
+                && (command.parcelasTotais() == null || command.parcelasTotais() <= 0)) {
+            throw new RegraNegocioException("Compromisso parcelado deve conter um número de parcelas maior que zero.");
         }
 
         Usuario usuario = usuarioRepository.findByIdTelegram(command.idTelegram())
                 .orElseThrow(() -> new UsuarioNaoEncontradoException(command.idTelegram()));
 
-        CompromissoRecorrente compromisso = compromissoRepository
-                .findByIdAndUsuarioId(command.compromissoId(), usuario.getId())
-                .orElseThrow(() -> new CompromissoNaoEncontradoException(command.compromissoId()));
+        CompromissoRecorrente existente = compromissoRepository.findById(command.idCompromisso())
+                .filter(c -> c.getUsuarioId().equals(usuario.getId()))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Compromisso não encontrado: " + command.idCompromisso()));
 
-        if (!compromisso.isAtivo()) {
-            throw new RegraNegocioException("Não é possível editar um compromisso desativado.");
-        }
-        if (command.parcelasRestantes() != null && compromisso.getTipoRecorrencia() != TipoRecorrencia.PARCELADO) {
-            throw new RegraNegocioException("Somente compromissos parcelados possuem parcelas restantes.");
+        Integer parcelasRestantes = null;
+        if (command.tipoRecorrencia() == TipoRecorrencia.PARCELADO) {
+            if (existente.getTipoRecorrencia() == TipoRecorrencia.PARCELADO && existente.getParcelasRestantes() != null) {
+                parcelasRestantes = Math.min(existente.getParcelasRestantes(), command.parcelasTotais());
+            } else {
+                parcelasRestantes = command.parcelasTotais();
+            }
         }
 
-        compromisso.atualizar(descricaoLimpa, command.valor(), command.diaVencimento(), command.parcelasRestantes());
-        CompromissoRecorrente salvo = compromissoRepository.save(compromisso);
+        CompromissoRecorrente atualizado = new CompromissoRecorrente(
+                existente.getId(),
+                usuario.getId(),
+                command.descricao().trim(),
+                command.categoria(),
+                command.valor(),
+                command.tipoFluxo(),
+                command.tipoRecorrencia(),
+                command.tipoRecorrencia() == TipoRecorrencia.PARCELADO ? command.parcelasTotais() : null,
+                parcelasRestantes,
+                command.diaVencimento(),
+                existente.isAtivo(),
+                existente.getDataInicio()
+        );
+
+        CompromissoRecorrente salvo = compromissoRepository.save(atualizado);
         cachePort.invalidar(command.idTelegram());
         return salvo;
     }

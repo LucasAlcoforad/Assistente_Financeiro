@@ -30,6 +30,9 @@ public class CompromissoRecorrenteEntity {
     @Column(name = "descricao", nullable = false)
     private String descricao;
 
+    @Column(name = "categoria", length = 100)
+    private String categoria;
+
     @Column(name = "valor", nullable = false, precision = 19, scale = 2)
     private BigDecimal valor;
 
@@ -64,6 +67,7 @@ public class CompromissoRecorrenteEntity {
         entity.id = compromisso.getId();
         entity.usuarioId = compromisso.getUsuarioId();
         entity.descricao = compromisso.getDescricao();
+        entity.categoria = compromisso.getCategoria();
         entity.valor = compromisso.getValor();
         entity.tipoFluxo = compromisso.getTipoFluxo();
         entity.tipoRecorrencia = compromisso.getTipoRecorrencia();
@@ -78,6 +82,7 @@ public class CompromissoRecorrenteEntity {
     public void updateFromDomain(CompromissoRecorrente compromisso) {
         this.usuarioId = compromisso.getUsuarioId();
         this.descricao = compromisso.getDescricao();
+        this.categoria = compromisso.getCategoria();
         this.valor = compromisso.getValor();
         this.tipoFluxo = compromisso.getTipoFluxo();
         this.tipoRecorrencia = compromisso.getTipoRecorrencia();
@@ -93,6 +98,7 @@ public class CompromissoRecorrenteEntity {
                 this.id,
                 this.usuarioId,
                 this.descricao,
+                this.categoria,
                 this.valor,
                 this.tipoFluxo,
                 this.tipoRecorrencia,

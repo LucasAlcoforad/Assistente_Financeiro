@@ -25,6 +25,11 @@ enum TipoRecorrenciaProto {
 }
 
 message VazioRequest {}
+message VazioResponse {}
+
+message IdRequest {
+  int64 id = 1;
+}
 
 // ==================== UsuarioGrpcService ====================
 
@@ -65,6 +70,9 @@ message ResumoDiarioResponse {
 service LancamentoGrpcService {
   rpc CriarLancamento (CriarLancamentoRequest) returns (LancamentoResponse);
   rpc ListarLancamentosHoje (VazioRequest) returns (ListarLancamentosResponse);
+  rpc ListarLancamentosPorPeriodo (ListarLancamentosPorPeriodoRequest) returns (ListarLancamentosResponse);
+  rpc AtualizarLancamento (AtualizarLancamentoRequest) returns (LancamentoResponse);
+  rpc ExcluirLancamento (IdRequest) returns (VazioResponse);
 }
 
 message CriarLancamentoRequest {
@@ -73,6 +81,24 @@ message CriarLancamentoRequest {
   FrequenciaProto frequencia = 3;
   optional string descricao = 4;
   optional int64 id_compromisso_origem = 5;
+  optional string categoria = 6;
+}
+
+message AtualizarLancamentoRequest {
+  int64 id = 1;
+  int64 valor_centavos = 2;
+  TipoFluxoProto tipo_fluxo = 3;
+  FrequenciaProto frequencia = 4;
+  optional string descricao = 5;
+  optional string categoria = 6;
+}
+
+message ListarLancamentosPorPeriodoRequest {
+  optional string data_inicio = 1;
+  optional string data_fim = 2;
+  optional TipoFluxoProto tipo_fluxo = 3;
+  optional FrequenciaProto frequencia = 4;
+  optional string categoria = 5;
 }
 
 message LancamentoResponse {
@@ -84,6 +110,7 @@ message LancamentoResponse {
   string descricao = 6;
   string data_lancamento = 7;
   optional int64 id_compromisso_origem = 8;
+  optional string categoria = 9;
 }
 
 message ListarLancamentosResponse {
@@ -96,19 +123,7 @@ service CompromissoGrpcService {
   rpc CriarCompromisso (CriarCompromissoRequest) returns (CompromissoResponse);
   rpc ListarCompromissosAtivos (VazioRequest) returns (ListarCompromissosResponse);
   rpc AtualizarCompromisso (AtualizarCompromissoRequest) returns (CompromissoResponse);
-  rpc DesativarCompromisso (DesativarCompromissoRequest) returns (CompromissoResponse);
-}
-
-message AtualizarCompromissoRequest {
-  int64 compromisso_id = 1;
-  optional string descricao = 2;
-  optional int64 valor_centavos = 3;
-  optional int32 dia_vencimento = 4;
-  optional int32 parcelas_restantes = 5;
-}
-
-message DesativarCompromissoRequest {
-  int64 compromisso_id = 1;
+  rpc DesativarCompromisso (IdRequest) returns (VazioResponse);
 }
 
 message CriarCompromissoRequest {
@@ -118,6 +133,18 @@ message CriarCompromissoRequest {
   TipoRecorrenciaProto tipo_recorrencia = 4;
   optional int32 parcelas_totais = 5;
   optional int32 dia_vencimento = 6;
+  optional string categoria = 7;
+}
+
+message AtualizarCompromissoRequest {
+  int64 id = 1;
+  string descricao = 2;
+  int64 valor_centavos = 3;
+  TipoFluxoProto tipo_fluxo = 4;
+  TipoRecorrenciaProto tipo_recorrencia = 5;
+  optional int32 parcelas_totais = 6;
+  optional int32 dia_vencimento = 7;
+  optional string categoria = 8;
 }
 
 message CompromissoResponse {
@@ -132,8 +159,52 @@ message CompromissoResponse {
   optional int32 dia_vencimento = 9;
   bool ativo = 10;
   string data_inicio = 11;
+  optional string categoria = 12;
 }
 
 message ListarCompromissosResponse {
   repeated CompromissoResponse compromissos = 1;
+}
+
+// ==================== RelatorioGrpcService ====================
+
+service RelatorioGrpcService {
+  rpc ObterAnalisePeriodo (AnalisePeriodoRequest) returns (AnalisePeriodoResponse);
+}
+
+message AnalisePeriodoRequest {
+  optional string data_inicio = 1;
+  optional string data_fim = 2;
+}
+
+message DiaAnaliseProto {
+  string data = 1;
+  int64 entradas_centavos = 2;
+  int64 saidas_centavos = 3;
+  int64 fluxo_liquido_centavos = 4;
+  optional int64 cota_inicial_centavos = 5;
+  int64 gasto_diario_centavos = 6;
+  int64 ganho_diario_centavos = 7;
+  optional int64 saldo_diario_final_centavos = 8;
+  optional int64 saldo_total_fechamento_centavos = 9;
+  bool estourou_cota = 10;
+}
+
+message FonteCategoriaProto {
+  string categoria = 1;
+  int64 total_centavos = 2;
+  int32 quantidade = 3;
+  string percentual = 4;
+}
+
+message AnalisePeriodoResponse {
+  string data_inicio = 1;
+  string data_fim = 2;
+  int64 total_entradas_centavos = 3;
+  int64 total_saidas_centavos = 4;
+  int64 fluxo_liquido_periodo_centavos = 5;
+  int32 total_dias_prejuizo = 6;
+  repeated DiaAnaliseProto dias = 7;
+  repeated FonteCategoriaProto fontes_entrada = 8;
+  repeated FonteCategoriaProto fontes_saida = 9;
 }

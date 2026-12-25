@@ -14,6 +14,7 @@ public record LancamentoResponseDto(
         Frequencia frequencia,
         BigDecimal valor,
         String descricao,
+        String categoria,
         LocalDateTime dataLancamento,
         Long idCompromissoOrigem
 ) {
@@ -28,6 +29,7 @@ public record LancamentoResponseDto(
                 lancamento.getFrequencia(),
                 lancamento.getValor(),
                 lancamento.getDescricao(),
+                lancamento.getCategoria(),
                 lancamento.getDataLancamento(),
                 lancamento.getIdCompromissoOrigem()
         );

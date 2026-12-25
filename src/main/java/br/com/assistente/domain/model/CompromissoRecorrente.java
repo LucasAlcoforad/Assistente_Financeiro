@@ -11,6 +11,7 @@ public class CompromissoRecorrente {
     private Long id;
     private Long usuarioId;
     private String descricao;
+    private String categoria;
     private BigDecimal valor;
     private TipoFluxo tipoFluxo;
     private TipoRecorrencia tipoRecorrencia;
@@ -21,12 +22,21 @@ public class CompromissoRecorrente {
     private LocalDate dataInicio;
 
     public CompromissoRecorrente(Long id, Long usuarioId, String descricao, BigDecimal valor,
-                                TipoFluxo tipoFluxo, TipoRecorrencia tipoRecorrencia,
-                                Integer parcelasTotais, Integer parcelasRestantes,
-                                Integer diaVencimento, boolean ativo, LocalDate dataInicio) {
+                                 TipoFluxo tipoFluxo, TipoRecorrencia tipoRecorrencia,
+                                 Integer parcelasTotais, Integer parcelasRestantes,
+                                 Integer diaVencimento, boolean ativo, LocalDate dataInicio) {
+        this(id, usuarioId, descricao, null, valor, tipoFluxo, tipoRecorrencia,
+                parcelasTotais, parcelasRestantes, diaVencimento, ativo, dataInicio);
+    }
+
+    public CompromissoRecorrente(Long id, Long usuarioId, String descricao, String categoria, BigDecimal valor,
+                                 TipoFluxo tipoFluxo, TipoRecorrencia tipoRecorrencia,
+                                 Integer parcelasTotais, Integer parcelasRestantes,
+                                 Integer diaVencimento, boolean ativo, LocalDate dataInicio) {
         this.id = id;
         this.usuarioId = usuarioId;
         this.descricao = descricao;
+        this.categoria = (categoria == null || categoria.isBlank()) ? null : categoria.trim();
         this.valor = valor;
         this.tipoFluxo = tipoFluxo;
         this.tipoRecorrencia = tipoRecorrencia;
@@ -80,6 +90,10 @@ public class CompromissoRecorrente {
         return descricao;
     }
 
+    public String getCategoria() {
+        return categoria;
+    }
+
     public BigDecimal getValor() {
         return valor;
     }
@@ -114,23 +128,5 @@ public class CompromissoRecorrente {
 
     public void desativar() {
         this.ativo = false;
-    }
-
-    public void atualizar(String novaDescricao, BigDecimal novoValor, Integer novoDiaVencimento, Integer novasParcelasRestantes) {
-        if (novaDescricao != null) {
-            this.descricao = novaDescricao;
-        }
-        if (novoValor != null) {
-            this.valor = novoValor;
-        }
-        if (novoDiaVencimento != null) {
-            this.diaVencimento = novoDiaVencimento;
-        }
-        if (novasParcelasRestantes != null && tipoRecorrencia == TipoRecorrencia.PARCELADO) {
-            this.parcelasRestantes = novasParcelasRestantes;
-            if (this.parcelasTotais == null || novasParcelasRestantes > this.parcelasTotais) {
-                this.parcelasTotais = novasParcelasRestantes;
-            }
-        }
     }
 }

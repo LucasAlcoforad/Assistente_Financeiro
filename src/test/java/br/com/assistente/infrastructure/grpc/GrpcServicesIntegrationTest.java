@@ -153,27 +153,31 @@ class GrpcServicesIntegrationTest {
         assertThat(usuario.getSaldoTotalCentavos()).isEqualTo(300000L);
         assertThat(usuario.getDataReferencia()).matches("\\d{4}-\\d{2}-\\d{2}");
 
-        // 2. Cadastrar compromisso parcelado via gRPC (R$ 450,00 em 4x, vence dia 25 — pendente no mes atual)
+        // 2. Cadastrar compromisso parcelado via gRPC (R$ 450,00 em 4x, vence dia 31 — pendente no mes atual)
         CompromissoResponse compromisso = compromissoStub.criarCompromisso(CriarCompromissoRequest.newBuilder()
                 .setDescricao("Geladeira 4x")
+                .setCategoria("Casa")
                 .setValorCentavos(45000L)
                 .setTipoFluxo(TipoFluxoProto.SAIDA)
                 .setTipoRecorrencia(TipoRecorrenciaProto.PARCELADO)
                 .setParcelasTotais(4)
-                .setDiaVencimento(25)
+                .setDiaVencimento(31)
                 .build());
         assertThat(compromisso.getParcelasRestantes()).isEqualTo(4);
         assertThat(compromisso.getValorCentavos()).isEqualTo(45000L);
+        assertThat(compromisso.getCategoria()).isEqualTo("Casa");
 
-        // 3. Criar lancamento diario via gRPC (R$ 35,50)
+        // 3. Criar lancamento diario via gRPC (R$ 35,50) com categoria
         LancamentoResponse lancamento = lancamentoStub.criarLancamento(CriarLancamentoRequest.newBuilder()
                 .setValorCentavos(3550L)
                 .setTipoFluxo(TipoFluxoProto.SAIDA)
                 .setFrequencia(FrequenciaProto.DIARIO)
                 .setDescricao("Almoço gRPC")
+                .setCategoria("Alimentação")
                 .build());
         assertThat(lancamento.getValorCentavos()).isEqualTo(3550L);
         assertThat(lancamento.getDescricao()).isEqualTo("Almoço gRPC");
+        assertThat(lancamento.getCategoria()).isEqualTo("Alimentação");
 
         // 4. Obter resumo via gRPC: saldoTotal = 2964.50 (296450), saldoLivre = 2514.50 (251450)
         ResumoDiarioResponse resumo = usuarioStub.obterResumoDiario(VazioRequest.getDefaultInstance());
@@ -199,5 +203,50 @@ class GrpcServicesIntegrationTest {
                 .andExpect(jsonPath("$.saldoTotal").value(2964.50))
                 .andExpect(jsonPath("$.saldoLivre").value(2514.50))
                 .andExpect(jsonPath("$.totalGastoHoje").value(35.50));
+
+        // 7. Fase 2 Analytics via RelatorioGrpcService
+        var relatorioStub = withHeaders(
+                br.com.assistente.infrastructure.adapters.in.grpc.proto.RelatorioGrpcServiceGrpc.newBlockingStub(channel),
+                "secret-bot-token", telegramId
+        );
+        var analise = relatorioStub.obterAnalisePeriodo(
+                br.com.assistente.infrastructure.adapters.in.grpc.proto.AnalisePeriodoRequest.getDefaultInstance()
+        );
+        assertThat(analise.getTotalSaidasCentavos()).isEqualTo(3550L);
+        assertThat(analise.getFontesSaidaList()).hasSize(1);
+        assertThat(analise.getFontesSaida(0).getCategoria()).isEqualTo("Alimentação");
+        assertThat(analise.getDiasList()).isNotEmpty();
+
+        // 8. Fase 2 CRUD via gRPC: atualizar e excluir lancamento + desativar compromisso
+        var atualizado = lancamentoStub.atualizarLancamento(
+                br.com.assistente.infrastructure.adapters.in.grpc.proto.AtualizarLancamentoRequest.newBuilder()
+                        .setId(lancamento.getId())
+                        .setValorCentavos(5000L)
+                        .setTipoFluxo(TipoFluxoProto.SAIDA)
+                        .setFrequencia(FrequenciaProto.DIARIO)
+                        .setDescricao("Almoço Atualizado")
+                        .setCategoria("Alimentação")
+                        .build()
+        );
+        assertThat(atualizado.getValorCentavos()).isEqualTo(5000L);
+
+        var filtrado = lancamentoStub.listarLancamentosPorPeriodo(
+                br.com.assistente.infrastructure.adapters.in.grpc.proto.ListarLancamentosPorPeriodoRequest.newBuilder()
+                        .setCategoria("Alimentação")
+                        .build()
+        );
+        assertThat(filtrado.getLancamentosList()).hasSize(1);
+
+        lancamentoStub.excluirLancamento(
+                br.com.assistente.infrastructure.adapters.in.grpc.proto.IdRequest.newBuilder().setId(lancamento.getId()).build()
+        );
+        compromissoStub.desativarCompromisso(
+                br.com.assistente.infrastructure.adapters.in.grpc.proto.IdRequest.newBuilder().setId(compromisso.getId()).build()
+        );
+
+        ResumoDiarioResponse aposExclusoes = usuarioStub.obterResumoDiario(VazioRequest.getDefaultInstance());
+        assertThat(aposExclusoes.getSaldoTotalCentavos()).isEqualTo(300000L);
+        assertThat(aposExclusoes.getSaldoLivreCentavos()).isEqualTo(300000L);
+        assertThat(aposExclusoes.getTotalGastoHojeCentavos()).isEqualTo(0L);
     }
 }

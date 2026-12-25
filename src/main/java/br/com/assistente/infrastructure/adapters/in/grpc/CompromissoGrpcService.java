@@ -14,9 +14,10 @@ import br.com.assistente.infrastructure.adapters.in.grpc.proto.AtualizarCompromi
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.CompromissoGrpcServiceGrpc;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.CompromissoResponse;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.CriarCompromissoRequest;
-import br.com.assistente.infrastructure.adapters.in.grpc.proto.DesativarCompromissoRequest;
+import br.com.assistente.infrastructure.adapters.in.grpc.proto.IdRequest;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.ListarCompromissosResponse;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.VazioRequest;
+import br.com.assistente.infrastructure.adapters.in.grpc.proto.VazioResponse;
 import io.grpc.stub.StreamObserver;
 import net.devh.boot.grpc.server.service.GrpcService;
 
@@ -26,19 +27,19 @@ import java.util.List;
 public class CompromissoGrpcService extends CompromissoGrpcServiceGrpc.CompromissoGrpcServiceImplBase {
 
     private final CriarCompromissoRecorrenteUseCase criarCompromissoRecorrenteUseCase;
-    private final AtualizarCompromissoRecorrenteUseCase atualizarCompromissoRecorrenteUseCase;
-    private final DesativarCompromissoRecorrenteUseCase desativarCompromissoRecorrenteUseCase;
+    private final AtualizarCompromissoRecorrenteUseCase atualizarCompromissoUseCase;
+    private final DesativarCompromissoRecorrenteUseCase desativarCompromissoUseCase;
     private final CompromissoRepositoryPort compromissoRepository;
     private final UsuarioRepositoryPort usuarioRepository;
 
     public CompromissoGrpcService(CriarCompromissoRecorrenteUseCase criarCompromissoRecorrenteUseCase,
-                                  AtualizarCompromissoRecorrenteUseCase atualizarCompromissoRecorrenteUseCase,
-                                  DesativarCompromissoRecorrenteUseCase desativarCompromissoRecorrenteUseCase,
+                                  AtualizarCompromissoRecorrenteUseCase atualizarCompromissoUseCase,
+                                  DesativarCompromissoRecorrenteUseCase desativarCompromissoUseCase,
                                   CompromissoRepositoryPort compromissoRepository,
                                   UsuarioRepositoryPort usuarioRepository) {
         this.criarCompromissoRecorrenteUseCase = criarCompromissoRecorrenteUseCase;
-        this.atualizarCompromissoRecorrenteUseCase = atualizarCompromissoRecorrenteUseCase;
-        this.desativarCompromissoRecorrenteUseCase = desativarCompromissoRecorrenteUseCase;
+        this.atualizarCompromissoUseCase = atualizarCompromissoUseCase;
+        this.desativarCompromissoUseCase = desativarCompromissoUseCase;
         this.compromissoRepository = compromissoRepository;
         this.usuarioRepository = usuarioRepository;
     }
@@ -50,6 +51,7 @@ public class CompromissoGrpcService extends CompromissoGrpcServiceGrpc.Compromis
         CriarCompromissoCommand command = new CriarCompromissoCommand(
                 idTelegram,
                 request.getDescricao(),
+                request.hasCategoria() ? request.getCategoria() : null,
                 GrpcMapper.centavosToBigDecimal(request.getValorCentavos()),
                 GrpcMapper.toDomain(request.getTipoFluxo()),
                 GrpcMapper.toDomain(request.getTipoRecorrencia()),
@@ -81,25 +83,29 @@ public class CompromissoGrpcService extends CompromissoGrpcServiceGrpc.Compromis
     @Override
     public void atualizarCompromisso(AtualizarCompromissoRequest request, StreamObserver<CompromissoResponse> responseObserver) {
         Long idTelegram = GrpcSecurityInterceptor.TELEGRAM_ID_CTX_KEY.get();
+
         AtualizarCompromissoCommand command = new AtualizarCompromissoCommand(
                 idTelegram,
-                request.getCompromissoId(),
-                request.hasDescricao() ? request.getDescricao() : null,
-                request.hasValorCentavos() ? GrpcMapper.centavosToBigDecimal(request.getValorCentavos()) : null,
-                request.hasDiaVencimento() ? request.getDiaVencimento() : null,
-                request.hasParcelasRestantes() ? request.getParcelasRestantes() : null
+                request.getId(),
+                request.getDescricao(),
+                request.hasCategoria() ? request.getCategoria() : null,
+                GrpcMapper.centavosToBigDecimal(request.getValorCentavos()),
+                GrpcMapper.toDomain(request.getTipoFluxo()),
+                GrpcMapper.toDomain(request.getTipoRecorrencia()),
+                request.hasParcelasTotais() ? request.getParcelasTotais() : null,
+                request.hasDiaVencimento() ? request.getDiaVencimento() : null
         );
 
-        CompromissoRecorrente atualizado = atualizarCompromissoRecorrenteUseCase.executar(command);
-        responseObserver.onNext(GrpcMapper.toCompromissoResponse(atualizado));
+        CompromissoRecorrente salvo = atualizarCompromissoUseCase.executar(command);
+        responseObserver.onNext(GrpcMapper.toCompromissoResponse(salvo));
         responseObserver.onCompleted();
     }
 
     @Override
-    public void desativarCompromisso(DesativarCompromissoRequest request, StreamObserver<CompromissoResponse> responseObserver) {
+    public void desativarCompromisso(IdRequest request, StreamObserver<VazioResponse> responseObserver) {
         Long idTelegram = GrpcSecurityInterceptor.TELEGRAM_ID_CTX_KEY.get();
-        CompromissoRecorrente desativado = desativarCompromissoRecorrenteUseCase.executar(idTelegram, request.getCompromissoId());
-        responseObserver.onNext(GrpcMapper.toCompromissoResponse(desativado));
+        desativarCompromissoUseCase.executar(idTelegram, request.getId());
+        responseObserver.onNext(VazioResponse.getDefaultInstance());
         responseObserver.onCompleted();
     }
 }

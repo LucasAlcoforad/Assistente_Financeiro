@@ -16,6 +16,9 @@ public record CriarCompromissoRequestDto(
         @Size(max = 255, message = "Descrição deve ter no máximo 255 caracteres.")
         String descricao,
 
+        @Size(max = 100, message = "Categoria deve ter no máximo 100 caracteres.")
+        String categoria,
+
         @NotNull(message = "Valor é obrigatório.")
         @DecimalMin(value = "0.01", message = "Valor deve ser maior que zero.")
         BigDecimal valor,

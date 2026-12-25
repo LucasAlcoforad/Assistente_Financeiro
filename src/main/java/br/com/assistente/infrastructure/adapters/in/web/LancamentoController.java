@@ -3,11 +3,18 @@ package br.com.assistente.infrastructure.adapters.in.web;
 import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.model.Usuario;
+import br.com.assistente.domain.ports.in.AtualizarLancamentoUseCase;
+import br.com.assistente.domain.ports.in.AtualizarLancamentoUseCase.AtualizarLancamentoCommand;
 import br.com.assistente.domain.ports.in.CriarLancamentoUseCase;
 import br.com.assistente.domain.ports.in.CriarLancamentoUseCase.CriarLancamentoCommand;
+import br.com.assistente.domain.ports.in.ExcluirLancamentoUseCase;
+import br.com.assistente.domain.ports.in.ListarLancamentosPorPeriodoUseCase;
+import br.com.assistente.domain.ports.in.ListarLancamentosPorPeriodoUseCase.FiltroLancamentosCommand;
 import br.com.assistente.domain.ports.out.LancamentoRepositoryPort;
 import br.com.assistente.domain.ports.out.UsuarioRepositoryPort;
+import br.com.assistente.domain.vo.Frequencia;
 import br.com.assistente.domain.vo.FusoHorario;
+import br.com.assistente.domain.vo.TipoFluxo;
 import br.com.assistente.infrastructure.adapters.in.web.dto.CriarLancamentoRequestDto;
 import br.com.assistente.infrastructure.adapters.in.web.dto.LancamentoResponseDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,8 +27,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,15 +47,24 @@ import java.util.List;
 public class LancamentoController {
 
     private final CriarLancamentoUseCase criarLancamentoUseCase;
+    private final AtualizarLancamentoUseCase atualizarLancamentoUseCase;
+    private final ExcluirLancamentoUseCase excluirLancamentoUseCase;
+    private final ListarLancamentosPorPeriodoUseCase listarLancamentosPorPeriodoUseCase;
     private final LancamentoRepositoryPort lancamentoRepository;
     private final UsuarioRepositoryPort usuarioRepository;
     private final boolean allowDateOverride;
 
     public LancamentoController(CriarLancamentoUseCase criarLancamentoUseCase,
+                                AtualizarLancamentoUseCase atualizarLancamentoUseCase,
+                                ExcluirLancamentoUseCase excluirLancamentoUseCase,
+                                ListarLancamentosPorPeriodoUseCase listarLancamentosPorPeriodoUseCase,
                                 LancamentoRepositoryPort lancamentoRepository,
                                 UsuarioRepositoryPort usuarioRepository,
                                 @Value("${assistente.debug.allow-date-override:false}") boolean allowDateOverride) {
         this.criarLancamentoUseCase = criarLancamentoUseCase;
+        this.atualizarLancamentoUseCase = atualizarLancamentoUseCase;
+        this.excluirLancamentoUseCase = excluirLancamentoUseCase;
+        this.listarLancamentosPorPeriodoUseCase = listarLancamentosPorPeriodoUseCase;
         this.lancamentoRepository = lancamentoRepository;
         this.usuarioRepository = usuarioRepository;
         this.allowDateOverride = allowDateOverride;
@@ -73,6 +92,7 @@ public class LancamentoController {
                 dto.tipoFluxo(),
                 dto.frequencia(),
                 dto.descricao(),
+                dto.categoria(),
                 dto.idCompromissoOrigem(),
                 dataRef
         );
@@ -106,5 +126,44 @@ public class LancamentoController {
                 .toList();
 
         return ResponseEntity.ok(lancamentos);
+    }
+
+    @GetMapping
+    @Operation(summary = "Listar lançamentos por período com filtros opcionais")
+    public ResponseEntity<List<LancamentoResponseDto>> listarPorPeriodo(
+            @RequestHeader("X-Telegram-Id") Long idTelegram,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(required = false) TipoFluxo tipoFluxo,
+            @RequestParam(required = false) Frequencia frequencia,
+            @RequestParam(required = false) String categoria) {
+        List<LancamentoResponseDto> lista = listarLancamentosPorPeriodoUseCase.executar(
+                        new FiltroLancamentosCommand(idTelegram, dataInicio, dataFim, tipoFluxo, frequencia, categoria)
+                )
+                .stream()
+                .map(LancamentoResponseDto::fromDomain)
+                .toList();
+        return ResponseEntity.ok(lista);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Atualizar lançamento existente")
+    public ResponseEntity<LancamentoResponseDto> atualizarLancamento(
+            @RequestHeader("X-Telegram-Id") Long idTelegram,
+            @PathVariable Long id,
+            @Valid @RequestBody CriarLancamentoRequestDto dto) {
+        Lancamento salvo = atualizarLancamentoUseCase.executar(new AtualizarLancamentoCommand(
+                idTelegram, id, dto.valor(), dto.tipoFluxo(), dto.frequencia(), dto.descricao(), dto.categoria()
+        ));
+        return ResponseEntity.ok(LancamentoResponseDto.fromDomain(salvo));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Excluir lançamento existente e reverter impacto no saldo")
+    public ResponseEntity<Void> excluirLancamento(
+            @RequestHeader("X-Telegram-Id") Long idTelegram,
+            @PathVariable Long id) {
+        excluirLancamentoUseCase.executar(idTelegram, id);
+        return ResponseEntity.noContent().build();
     }
 }

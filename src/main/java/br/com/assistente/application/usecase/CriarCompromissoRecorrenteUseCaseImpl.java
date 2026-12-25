@@ -53,6 +53,9 @@ public class CriarCompromissoRecorrenteUseCaseImpl implements CriarCompromissoRe
         if (command.descricao().trim().length() > 255) {
             throw new RegraNegocioException("Descrição do compromisso deve ter no máximo 255 caracteres.");
         }
+        if (command.categoria() != null && command.categoria().trim().length() > 100) {
+            throw new RegraNegocioException("Categoria do compromisso deve ter no máximo 100 caracteres.");
+        }
         if (command.valor() == null || command.valor().compareTo(BigDecimal.ZERO) <= 0) {
             throw new RegraNegocioException("O valor do compromisso deve ser maior que zero.");
         }
@@ -81,6 +84,7 @@ public class CriarCompromissoRecorrenteUseCaseImpl implements CriarCompromissoRe
                 null,
                 usuario.getId(),
                 command.descricao().trim(),
+                command.categoria(),
                 command.valor(),
                 command.tipoFluxo(),
                 command.tipoRecorrencia(),
@@ -102,6 +106,7 @@ public class CriarCompromissoRecorrenteUseCaseImpl implements CriarCompromissoRe
                     Frequencia.MENSAL,
                     salvo.getValor(),
                     salvo.getDescricao(),
+                    salvo.getCategoria(),
                     dataInicio.atStartOfDay(),
                     salvo.getId()
             );

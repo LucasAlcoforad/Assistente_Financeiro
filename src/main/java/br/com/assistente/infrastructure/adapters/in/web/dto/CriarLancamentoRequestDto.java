@@ -22,6 +22,9 @@ public record CriarLancamentoRequestDto(
         @Size(max = 255, message = "Descrição deve ter no máximo 255 caracteres.")
         String descricao,
 
+        @Size(max = 100, message = "Categoria deve ter no máximo 100 caracteres.")
+        String categoria,
+
         Long idCompromissoOrigem
 ) {
 }

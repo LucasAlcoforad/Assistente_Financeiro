@@ -1,6 +1,8 @@
 package br.com.assistente.domain.ports.in;
 
 import br.com.assistente.domain.model.CompromissoRecorrente;
+import br.com.assistente.domain.vo.TipoFluxo;
+import br.com.assistente.domain.vo.TipoRecorrencia;
 
 import java.math.BigDecimal;
 
@@ -10,11 +12,14 @@ public interface AtualizarCompromissoRecorrenteUseCase {
 
     record AtualizarCompromissoCommand(
             Long idTelegram,
-            Long compromissoId,
+            Long idCompromisso,
             String descricao,
+            String categoria,
             BigDecimal valor,
-            Integer diaVencimento,
-            Integer parcelasRestantes
+            TipoFluxo tipoFluxo,
+            TipoRecorrencia tipoRecorrencia,
+            Integer parcelasTotais,
+            Integer diaVencimento
     ) {
     }
 }

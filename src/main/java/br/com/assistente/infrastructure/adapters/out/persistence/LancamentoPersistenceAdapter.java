@@ -2,6 +2,8 @@ package br.com.assistente.infrastructure.adapters.out.persistence;
 
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.ports.out.LancamentoRepositoryPort;
+import br.com.assistente.domain.vo.Frequencia;
+import br.com.assistente.domain.vo.TipoFluxo;
 import br.com.assistente.infrastructure.adapters.out.persistence.entity.LancamentoEntity;
 import br.com.assistente.infrastructure.adapters.out.persistence.repository.SpringLancamentoJpaRepository;
 import org.springframework.stereotype.Repository;
@@ -41,6 +43,17 @@ public class LancamentoPersistenceAdapter implements LancamentoRepositoryPort {
     }
 
     @Override
+    public Optional<Lancamento> findById(Long id) {
+        return jpaRepository.findById(id).map(LancamentoEntity::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public void deleteById(Long id) {
+        jpaRepository.deleteById(id);
+    }
+
+    @Override
     public List<Lancamento> listarPorUsuarioEData(Long usuarioId, LocalDate data) {
         LocalDateTime inicio = data.atStartOfDay();
         LocalDateTime fim = data.plusDays(1).atStartOfDay();
@@ -48,6 +61,17 @@ public class LancamentoPersistenceAdapter implements LancamentoRepositoryPort {
                 .findByUsuarioIdAndDataLancamentoGreaterThanEqualAndDataLancamentoLessThanOrderByDataLancamentoAsc(
                         usuarioId, inicio, fim
                 )
+                .stream()
+                .map(LancamentoEntity::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<Lancamento> listarPorPeriodo(Long usuarioId, LocalDate dataInicio, LocalDate dataFim,
+                                             TipoFluxo tipoFluxo, Frequencia frequencia, String categoria) {
+        LocalDateTime inicio = dataInicio.atStartOfDay();
+        LocalDateTime fimExclusivo = dataFim.plusDays(1).atStartOfDay();
+        return jpaRepository.listarPorPeriodo(usuarioId, inicio, fimExclusivo, tipoFluxo, frequencia, categoria)
                 .stream()
                 .map(LancamentoEntity::toDomain)
                 .toList();

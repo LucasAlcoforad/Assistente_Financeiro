@@ -1,6 +1,6 @@
 package br.com.assistente.application.usecase;
 
-import br.com.assistente.domain.exception.CompromissoNaoEncontradoException;
+import br.com.assistente.domain.exception.RecursoNaoEncontradoException;
 import br.com.assistente.domain.exception.RegraNegocioException;
 import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import br.com.assistente.domain.model.CompromissoRecorrente;
@@ -20,8 +20,8 @@ public class DesativarCompromissoRecorrenteUseCaseImpl implements DesativarCompr
     private final CachePort cachePort;
 
     public DesativarCompromissoRecorrenteUseCaseImpl(UsuarioRepositoryPort usuarioRepository,
-                                                     CompromissoRepositoryPort compromissoRepository,
-                                                     CachePort cachePort) {
+                                                    CompromissoRepositoryPort compromissoRepository,
+                                                    CachePort cachePort) {
         this.usuarioRepository = usuarioRepository;
         this.compromissoRepository = compromissoRepository;
         this.cachePort = cachePort;
@@ -29,27 +29,20 @@ public class DesativarCompromissoRecorrenteUseCaseImpl implements DesativarCompr
 
     @Override
     @Transactional
-    public CompromissoRecorrente executar(Long idTelegram, Long compromissoId) {
-        if (idTelegram == null) {
-            throw new RegraNegocioException("ID do Telegram é obrigatório.");
-        }
-        if (compromissoId == null || compromissoId <= 0) {
-            throw new RegraNegocioException("ID do compromisso inválido.");
+    public void executar(Long idTelegram, Long idCompromisso) {
+        if (idTelegram == null || idCompromisso == null) {
+            throw new RegraNegocioException("ID do Telegram e ID do compromisso são obrigatórios.");
         }
 
         Usuario usuario = usuarioRepository.findByIdTelegram(idTelegram)
                 .orElseThrow(() -> new UsuarioNaoEncontradoException(idTelegram));
 
-        CompromissoRecorrente compromisso = compromissoRepository.findByIdAndUsuarioId(compromissoId, usuario.getId())
-                .orElseThrow(() -> new CompromissoNaoEncontradoException(compromissoId));
+        CompromissoRecorrente existente = compromissoRepository.findById(idCompromisso)
+                .filter(c -> c.getUsuarioId().equals(usuario.getId()))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Compromisso não encontrado: " + idCompromisso));
 
-        if (!compromisso.isAtivo()) {
-            throw new RegraNegocioException("Este compromisso já está desativado.");
-        }
-
-        compromisso.desativar();
-        CompromissoRecorrente salvo = compromissoRepository.save(compromisso);
+        existente.desativar();
+        compromissoRepository.save(existente);
         cachePort.invalidar(idTelegram);
-        return salvo;
     }
 }

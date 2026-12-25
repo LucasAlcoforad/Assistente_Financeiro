@@ -55,6 +55,9 @@ public class CriarLancamentoUseCaseImpl implements CriarLancamentoUseCase {
         if (command.descricao() != null && command.descricao().length() > 255) {
             throw new RegraNegocioException("Descrição deve ter no máximo 255 caracteres.");
         }
+        if (command.categoria() != null && command.categoria().trim().length() > 100) {
+            throw new RegraNegocioException("Categoria deve ter no máximo 100 caracteres.");
+        }
 
         LocalDate hoje = command.dataAtual() != null ? command.dataAtual() : LocalDate.now(FusoHorario.BRASILIA);
 
@@ -67,6 +70,7 @@ public class CriarLancamentoUseCaseImpl implements CriarLancamentoUseCase {
                 command.frequencia(),
                 command.valor(),
                 command.descricao(),
+                command.categoria(),
                 hoje.atTime(LocalTime.now(FusoHorario.BRASILIA)),
                 command.idCompromissoOrigem()
         );

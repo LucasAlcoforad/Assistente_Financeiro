@@ -1,0 +1,7 @@
+ALTER TABLE TB_LANCAMENTO ADD categoria VARCHAR2(100);
+ALTER TABLE TB_COMPROMISSO_RECORRENTE ADD categoria VARCHAR2(100);
+ALTER TABLE TB_HISTORICO_DIARIO ADD saldo_ganho_dia NUMBER(19, 2) DEFAULT 0.00 NOT NULL;
+ALTER TABLE TB_HISTORICO_DIARIO ADD CONSTRAINT uq_hist_usuario_data UNIQUE (id_usuario, data_referencia);
+
+CREATE INDEX idx_lanc_compromisso ON TB_LANCAMENTO(id_compromisso_origem);
+CREATE INDEX idx_lanc_usuario_cat ON TB_LANCAMENTO(id_usuario, categoria);

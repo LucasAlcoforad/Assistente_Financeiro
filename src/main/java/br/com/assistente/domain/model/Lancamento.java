@@ -1,6 +1,7 @@
 package br.com.assistente.domain.model;
 
 import br.com.assistente.domain.vo.Frequencia;
+import br.com.assistente.domain.vo.FusoHorario;
 import br.com.assistente.domain.vo.TipoFluxo;
 
 import java.math.BigDecimal;
@@ -13,11 +14,18 @@ public class Lancamento {
     private Frequencia frequencia;
     private BigDecimal valor;
     private String descricao;
+    private String categoria;
     private LocalDateTime dataLancamento;
     private Long idCompromissoOrigem;
 
     public Lancamento(Long id, Long usuarioId, TipoFluxo tipoFluxo, Frequencia frequencia,
                       BigDecimal valor, String descricao, LocalDateTime dataLancamento,
+                      Long idCompromissoOrigem) {
+        this(id, usuarioId, tipoFluxo, frequencia, valor, descricao, null, dataLancamento, idCompromissoOrigem);
+    }
+
+    public Lancamento(Long id, Long usuarioId, TipoFluxo tipoFluxo, Frequencia frequencia,
+                      BigDecimal valor, String descricao, String categoria, LocalDateTime dataLancamento,
                       Long idCompromissoOrigem) {
         this.id = id;
         this.usuarioId = usuarioId;
@@ -25,8 +33,16 @@ public class Lancamento {
         this.frequencia = frequencia;
         this.valor = valor;
         this.descricao = descricao;
-        this.dataLancamento = dataLancamento != null ? dataLancamento : LocalDateTime.now(br.com.assistente.domain.vo.FusoHorario.BRASILIA);
+        this.categoria = normalizarCategoria(categoria);
+        this.dataLancamento = dataLancamento != null ? dataLancamento : LocalDateTime.now(FusoHorario.BRASILIA);
         this.idCompromissoOrigem = idCompromissoOrigem;
+    }
+
+    private static String normalizarCategoria(String categoria) {
+        if (categoria == null || categoria.isBlank()) {
+            return null;
+        }
+        return categoria.trim();
     }
 
     public Long getId() {
@@ -51,6 +67,10 @@ public class Lancamento {
 
     public String getDescricao() {
         return descricao;
+    }
+
+    public String getCategoria() {
+        return categoria;
     }
 
     public LocalDateTime getDataLancamento() {

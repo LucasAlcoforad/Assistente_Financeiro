@@ -41,6 +41,9 @@ public class LancamentoEntity {
     @Column(name = "descricao")
     private String descricao;
 
+    @Column(name = "categoria", length = 100)
+    private String categoria;
+
     @Column(name = "data_lancamento", nullable = false)
     private LocalDateTime dataLancamento;
 
@@ -58,6 +61,7 @@ public class LancamentoEntity {
         entity.frequencia = lancamento.getFrequencia();
         entity.valor = lancamento.getValor();
         entity.descricao = lancamento.getDescricao();
+        entity.categoria = lancamento.getCategoria();
         entity.dataLancamento = lancamento.getDataLancamento();
         entity.idCompromissoOrigem = lancamento.getIdCompromissoOrigem();
         return entity;
@@ -69,6 +73,7 @@ public class LancamentoEntity {
         this.frequencia = lancamento.getFrequencia();
         this.valor = lancamento.getValor();
         this.descricao = lancamento.getDescricao();
+        this.categoria = lancamento.getCategoria();
         this.dataLancamento = lancamento.getDataLancamento();
         this.idCompromissoOrigem = lancamento.getIdCompromissoOrigem();
     }
@@ -81,6 +86,7 @@ public class LancamentoEntity {
                 this.frequencia,
                 this.valor,
                 this.descricao,
+                this.categoria,
                 this.dataLancamento,
                 this.idCompromissoOrigem
         );

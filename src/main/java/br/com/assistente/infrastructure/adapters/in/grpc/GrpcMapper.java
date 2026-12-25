@@ -4,11 +4,17 @@ import br.com.assistente.domain.exception.RegraNegocioException;
 import br.com.assistente.domain.model.CompromissoRecorrente;
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.model.Usuario;
+import br.com.assistente.domain.vo.AnalisePeriodo;
+import br.com.assistente.domain.vo.AnalisePeriodo.DiaAnalise;
+import br.com.assistente.domain.vo.AnalisePeriodo.FonteCategoria;
 import br.com.assistente.domain.vo.Frequencia;
 import br.com.assistente.domain.vo.ResumoDiario;
 import br.com.assistente.domain.vo.TipoFluxo;
 import br.com.assistente.domain.vo.TipoRecorrencia;
+import br.com.assistente.infrastructure.adapters.in.grpc.proto.AnalisePeriodoResponse;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.CompromissoResponse;
+import br.com.assistente.infrastructure.adapters.in.grpc.proto.DiaAnaliseProto;
+import br.com.assistente.infrastructure.adapters.in.grpc.proto.FonteCategoriaProto;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.FrequenciaProto;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.LancamentoResponse;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.ResumoDiarioResponse;
@@ -18,7 +24,9 @@ import br.com.assistente.infrastructure.adapters.in.grpc.proto.UsuarioResponse;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 public final class GrpcMapper {
 
@@ -32,6 +40,17 @@ public final class GrpcMapper {
     public static long bigDecimalToCentavos(BigDecimal valor) {
         BigDecimal safe = valor != null ? valor : BigDecimal.ZERO;
         return safe.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
+    }
+
+    public static LocalDate parseIsoDateOrNull(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value.trim(), DateTimeFormatter.ISO_LOCAL_DATE);
+        } catch (DateTimeParseException e) {
+            throw new RegraNegocioException("Campo " + fieldName + " deve estar no formato YYYY-MM-DD.");
+        }
     }
 
     public static TipoFluxo toDomain(TipoFluxoProto proto) {
@@ -141,6 +160,9 @@ public final class GrpcMapper {
         if (lancamento.getIdCompromissoOrigem() != null) {
             builder.setIdCompromissoOrigem(lancamento.getIdCompromissoOrigem());
         }
+        if (lancamento.getCategoria() != null) {
+            builder.setCategoria(lancamento.getCategoria());
+        }
         return builder.build();
     }
 
@@ -165,6 +187,57 @@ public final class GrpcMapper {
         if (compromisso.getDataInicio() != null) {
             builder.setDataInicio(compromisso.getDataInicio().format(DateTimeFormatter.ISO_LOCAL_DATE));
         }
+        if (compromisso.getCategoria() != null) {
+            builder.setCategoria(compromisso.getCategoria());
+        }
         return builder.build();
+    }
+
+    public static AnalisePeriodoResponse toAnalisePeriodoResponse(AnalisePeriodo analise) {
+        AnalisePeriodoResponse.Builder builder = AnalisePeriodoResponse.newBuilder()
+                .setDataInicio(analise.dataInicio().format(DateTimeFormatter.ISO_LOCAL_DATE))
+                .setDataFim(analise.dataFim().format(DateTimeFormatter.ISO_LOCAL_DATE))
+                .setTotalEntradasCentavos(bigDecimalToCentavos(analise.totalEntradas()))
+                .setTotalSaidasCentavos(bigDecimalToCentavos(analise.totalSaidas()))
+                .setFluxoLiquidoPeriodoCentavos(bigDecimalToCentavos(analise.fluxoLiquidoPeriodo()))
+                .setTotalDiasPrejuizo(analise.totalDiasPrejuizo());
+
+        for (DiaAnalise d : analise.dias()) {
+            DiaAnaliseProto.Builder db = DiaAnaliseProto.newBuilder()
+                    .setData(d.data().format(DateTimeFormatter.ISO_LOCAL_DATE))
+                    .setEntradasCentavos(bigDecimalToCentavos(d.entradas()))
+                    .setSaidasCentavos(bigDecimalToCentavos(d.saidas()))
+                    .setFluxoLiquidoCentavos(bigDecimalToCentavos(d.fluxoLiquido()))
+                    .setGastoDiarioCentavos(bigDecimalToCentavos(d.gastoDiario()))
+                    .setGanhoDiarioCentavos(bigDecimalToCentavos(d.ganhoDiario()))
+                    .setEstourouCota(d.estourouCota());
+            if (d.cotaInicial() != null) {
+                db.setCotaInicialCentavos(bigDecimalToCentavos(d.cotaInicial()));
+            }
+            if (d.saldoDiarioFinal() != null) {
+                db.setSaldoDiarioFinalCentavos(bigDecimalToCentavos(d.saldoDiarioFinal()));
+            }
+            if (d.saldoTotalFechamento() != null) {
+                db.setSaldoTotalFechamentoCentavos(bigDecimalToCentavos(d.saldoTotalFechamento()));
+            }
+            builder.addDias(db.build());
+        }
+
+        for (FonteCategoria f : analise.fontesEntrada()) {
+            builder.addFontesEntrada(toFonteProto(f));
+        }
+        for (FonteCategoria f : analise.fontesSaida()) {
+            builder.addFontesSaida(toFonteProto(f));
+        }
+        return builder.build();
+    }
+
+    private static FonteCategoriaProto toFonteProto(FonteCategoria fonte) {
+        return FonteCategoriaProto.newBuilder()
+                .setCategoria(fonte.categoria())
+                .setTotalCentavos(bigDecimalToCentavos(fonte.total()))
+                .setQuantidade(fonte.quantidade())
+                .setPercentual(fonte.percentual().toPlainString())
+                .build();
     }
 }

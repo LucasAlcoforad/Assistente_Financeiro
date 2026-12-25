@@ -28,9 +28,8 @@ public class CompromissoPersistenceAdapter implements CompromissoRepositoryPort 
     }
 
     @Override
-    public Optional<CompromissoRecorrente> findByIdAndUsuarioId(Long id, Long usuarioId) {
-        return jpaRepository.findByIdAndUsuarioId(id, usuarioId)
-                .map(CompromissoRecorrenteEntity::toDomain);
+    public Optional<CompromissoRecorrente> findById(Long id) {
+        return jpaRepository.findById(id).map(CompromissoRecorrenteEntity::toDomain);
     }
 
     @Override

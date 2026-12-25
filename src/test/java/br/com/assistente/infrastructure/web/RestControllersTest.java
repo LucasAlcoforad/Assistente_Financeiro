@@ -5,9 +5,12 @@ import br.com.assistente.domain.model.CompromissoRecorrente;
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.model.Usuario;
 import br.com.assistente.domain.ports.in.AtualizarCompromissoRecorrenteUseCase;
+import br.com.assistente.domain.ports.in.AtualizarLancamentoUseCase;
 import br.com.assistente.domain.ports.in.CriarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.in.CriarLancamentoUseCase;
 import br.com.assistente.domain.ports.in.DesativarCompromissoRecorrenteUseCase;
+import br.com.assistente.domain.ports.in.ExcluirLancamentoUseCase;
+import br.com.assistente.domain.ports.in.ListarLancamentosPorPeriodoUseCase;
 import br.com.assistente.domain.ports.in.ObterResumoDiarioUseCase;
 import br.com.assistente.domain.ports.in.RegistrarUsuarioUseCase;
 import br.com.assistente.domain.ports.out.CompromissoRepositoryPort;
@@ -55,6 +58,12 @@ class RestControllersTest {
     private RegistrarUsuarioUseCase registrarUsuarioUseCase;
     @MockitoBean
     private CriarLancamentoUseCase criarLancamentoUseCase;
+    @MockitoBean
+    private AtualizarLancamentoUseCase atualizarLancamentoUseCase;
+    @MockitoBean
+    private ExcluirLancamentoUseCase excluirLancamentoUseCase;
+    @MockitoBean
+    private ListarLancamentosPorPeriodoUseCase listarLancamentosPorPeriodoUseCase;
     @MockitoBean
     private CriarCompromissoRecorrenteUseCase criarCompromissoRecorrenteUseCase;
     @MockitoBean

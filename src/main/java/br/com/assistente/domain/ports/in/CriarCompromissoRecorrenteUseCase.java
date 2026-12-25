@@ -8,11 +8,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public interface CriarCompromissoRecorrenteUseCase {
+
     CompromissoRecorrente executar(CriarCompromissoCommand command);
 
     record CriarCompromissoCommand(
             Long idTelegram,
             String descricao,
+            String categoria,
             BigDecimal valor,
             TipoFluxo tipoFluxo,
             TipoRecorrencia tipoRecorrencia,
@@ -20,5 +22,10 @@ public interface CriarCompromissoRecorrenteUseCase {
             Integer diaVencimento,
             LocalDate dataInicio
     ) {
+        public CriarCompromissoCommand(Long idTelegram, String descricao, BigDecimal valor, TipoFluxo tipoFluxo,
+                                       TipoRecorrencia tipoRecorrencia, Integer parcelasTotais,
+                                       Integer diaVencimento, LocalDate dataInicio) {
+            this(idTelegram, descricao, null, valor, tipoFluxo, tipoRecorrencia, parcelasTotais, diaVencimento, dataInicio);
+        }
     }
 }

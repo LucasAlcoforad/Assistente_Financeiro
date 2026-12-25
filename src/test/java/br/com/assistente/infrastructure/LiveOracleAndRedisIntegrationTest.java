@@ -137,13 +137,13 @@ class LiveOracleAndRedisIntegrationTest {
                     .setSaldoTotalCentavos(400000L)
                     .build());
 
-            // 2. Criar compromisso fixo via gRPC (R$ 1.000,00, vence dia 25 — pendente no mes atual)
+            // 2. Criar compromisso fixo via gRPC (R$ 1.000,00, vence dia 31 — pendente no mes atual)
             compromissoStub.criarCompromisso(CriarCompromissoRequest.newBuilder()
                     .setDescricao("Aluguel Live")
                     .setValorCentavos(100000L)
                     .setTipoFluxo(TipoFluxoProto.SAIDA)
                     .setTipoRecorrencia(TipoRecorrenciaProto.INDEFINIDO)
-                    .setDiaVencimento(25)
+                    .setDiaVencimento(31)
                     .build());
 
             // 3. Criar gasto diario via gRPC (R$ 45,50)

@@ -10,7 +10,6 @@ import br.com.assistente.domain.ports.in.CriarCompromissoRecorrenteUseCase.Criar
 import br.com.assistente.domain.ports.in.DesativarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.out.CompromissoRepositoryPort;
 import br.com.assistente.domain.ports.out.UsuarioRepositoryPort;
-import br.com.assistente.infrastructure.adapters.in.web.dto.AtualizarCompromissoRequestDto;
 import br.com.assistente.infrastructure.adapters.in.web.dto.CompromissoResponseDto;
 import br.com.assistente.infrastructure.adapters.in.web.dto.CriarCompromissoRequestDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,9 +24,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -82,6 +81,7 @@ public class CompromissoRecorrenteController {
         CriarCompromissoCommand command = new CriarCompromissoCommand(
                 idTelegram,
                 dto.descricao(),
+                dto.categoria(),
                 dto.valor(),
                 dto.tipoFluxo(),
                 dto.tipoRecorrencia(),
@@ -117,46 +117,33 @@ public class CompromissoRecorrenteController {
         return ResponseEntity.ok(compromissos);
     }
 
-    @PatchMapping("/{id}")
-    @Operation(summary = "Atualizar compromisso recorrente ou parcelado",
-            description = "Atualiza descrição, valor, dia de vencimento e/ou parcelas restantes (apenas para parcelados) sem alterar lançamentos já liquidados.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Compromisso atualizado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Dados inválidos ou compromisso já desativado"),
-            @ApiResponse(responseCode = "401", description = "Token de serviço inválido ou não fornecido"),
-            @ApiResponse(responseCode = "404", description = "Usuário ou compromisso não encontrado")
-    })
+    @PutMapping("/{id}")
+    @Operation(summary = "Atualizar compromisso recorrente ou parcelado")
     public ResponseEntity<CompromissoResponseDto> atualizar(
-            @Parameter(description = "ID único do usuário no Telegram", required = true)
             @RequestHeader("X-Telegram-Id") Long idTelegram,
             @PathVariable Long id,
-            @Valid @RequestBody AtualizarCompromissoRequestDto dto) {
+            @Valid @RequestBody CriarCompromissoRequestDto dto) {
         AtualizarCompromissoCommand command = new AtualizarCompromissoCommand(
                 idTelegram,
                 id,
                 dto.descricao(),
+                dto.categoria(),
                 dto.valor(),
-                dto.diaVencimento(),
-                dto.parcelasRestantes()
+                dto.tipoFluxo(),
+                dto.tipoRecorrencia(),
+                dto.parcelasTotais(),
+                dto.diaVencimento()
         );
         CompromissoRecorrente atualizado = atualizarCompromissoRecorrenteUseCase.executar(command);
         return ResponseEntity.ok(CompromissoResponseDto.fromDomain(atualizado));
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Desativar compromisso recorrente ou parcelado",
-            description = "Desativa o compromisso (soft-delete), removendo-o de provisões e liquidações futuras sem apagar lançamentos já liquidados.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Compromisso desativado com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Compromisso já desativado ou ID inválido"),
-            @ApiResponse(responseCode = "401", description = "Token de serviço inválido ou não fornecido"),
-            @ApiResponse(responseCode = "404", description = "Usuário ou compromisso não encontrado")
-    })
-    public ResponseEntity<CompromissoResponseDto> desativar(
-            @Parameter(description = "ID único do usuário no Telegram", required = true)
+    @Operation(summary = "Desativar compromisso recorrente ou parcelado")
+    public ResponseEntity<Void> desativar(
             @RequestHeader("X-Telegram-Id") Long idTelegram,
             @PathVariable Long id) {
-        CompromissoRecorrente desativado = desativarCompromissoRecorrenteUseCase.executar(idTelegram, id);
-        return ResponseEntity.ok(CompromissoResponseDto.fromDomain(desativado));
+        desativarCompromissoRecorrenteUseCase.executar(idTelegram, id);
+        return ResponseEntity.noContent().build();
     }
 }

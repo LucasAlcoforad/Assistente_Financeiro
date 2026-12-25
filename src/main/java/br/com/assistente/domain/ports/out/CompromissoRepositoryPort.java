@@ -7,6 +7,8 @@ import java.util.Optional;
 
 public interface CompromissoRepositoryPort {
     List<CompromissoRecorrente> listarAtivosPorUsuario(Long usuarioId);
-    Optional<CompromissoRecorrente> findByIdAndUsuarioId(Long id, Long usuarioId);
+
+    Optional<CompromissoRecorrente> findById(Long id);
+
     CompromissoRecorrente save(CompromissoRecorrente compromisso);
 }
