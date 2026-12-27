@@ -122,17 +122,61 @@ class ObterResumoDiarioUseCaseTest {
 
         ResumoDiario resultado = useCase.executar(idTelegram, hoje);
 
-        // Saldo livre: 2500 - 700 = 1800.00
-        // Cota base: 1800 / 17 = 105.88
-        // Saldo restante: 105.88 - 30.00 = 75.88
+        // Saldo livre atual: 2500 - 700 = 1800.00
+        // Saldo de abertura do dia: 2500 + 30 = 2530.00 -> Saldo livre início do dia: 2530 - 700 = 1830.00
+        // Cota base: 1830 / 17 = 107.65
+        // Saldo restante: 107.65 - 30.00 = 77.65
         assertThat(resultado.saldoTotal()).isEqualByComparingTo(new BigDecimal("2500.00"));
         assertThat(resultado.saldoLivre()).isEqualByComparingTo(new BigDecimal("1800.00"));
-        assertThat(resultado.cotaDiariaBase()).isEqualByComparingTo(new BigDecimal("105.88"));
-        assertThat(resultado.saldoDiarioRestanteHoje()).isEqualByComparingTo(new BigDecimal("75.88"));
+        assertThat(resultado.cotaDiariaBase()).isEqualByComparingTo(new BigDecimal("107.65"));
+        assertThat(resultado.saldoDiarioRestanteHoje()).isEqualByComparingTo(new BigDecimal("77.65"));
         assertThat(resultado.totalGastoHoje()).isEqualByComparingTo(new BigDecimal("30.00"));
         assertThat(resultado.diasRestantesMes()).isEqualTo(17);
 
         verify(cachePort).salvarResumo(idTelegram, resultado);
+    }
+
+    @Test
+    @DisplayName("Não deve descontar em dobro gasto DIARIO no último dia do mês")
+    void naoDeveDescontarEmDobroGastoDiarioNoUltimoDiaDoMes() {
+        Long idTelegram = 123456L;
+        LocalDate ultimoDiaMes = LocalDate.of(2026, 12, 31); // 1 dia restante
+
+        // Tinha 100.00, gastou 50.00 DIARIO -> saldoTotal = 50.00, totalGastoHoje = 50.00
+        Usuario usuario = new Usuario(1L, idTelegram, "Lucas", new BigDecimal("50.00"), ultimoDiaMes,
+                new BigDecimal("50.00"), BigDecimal.ZERO);
+
+        when(cachePort.obterResumo(idTelegram)).thenReturn(Optional.empty());
+        when(processarLazyRolloverUseCase.executar(idTelegram, ultimoDiaMes)).thenReturn(usuario);
+        when(compromissoRepository.listarAtivosPorUsuario(1L)).thenReturn(List.of());
+
+        ResumoDiario resultado = useCase.executar(idTelegram, ultimoDiaMes);
+
+        assertThat(resultado.saldoTotal()).isEqualByComparingTo(new BigDecimal("50.00"));
+        assertThat(resultado.saldoLivre()).isEqualByComparingTo(new BigDecimal("50.00"));
+        assertThat(resultado.cotaDiariaBase()).isEqualByComparingTo(new BigDecimal("100.00"));
+        assertThat(resultado.saldoDiarioRestanteHoje()).isEqualByComparingTo(new BigDecimal("50.00"));
+    }
+
+    @Test
+    @DisplayName("Não deve somar em dobro ganho DIARIO no último dia do mês")
+    void naoDeveSomarEmDobroGanhoDiarioNoUltimoDiaDoMes() {
+        Long idTelegram = 123456L;
+        LocalDate ultimoDiaMes = LocalDate.of(2026, 12, 31); // 1 dia restante
+
+        // Tinha 100.00, ganhou 100.00 DIARIO -> saldoTotal = 200.00, totalGanhoHoje = 100.00
+        Usuario usuario = new Usuario(1L, idTelegram, "Lucas", new BigDecimal("200.00"), ultimoDiaMes,
+                BigDecimal.ZERO, new BigDecimal("100.00"));
+
+        when(cachePort.obterResumo(idTelegram)).thenReturn(Optional.empty());
+        when(processarLazyRolloverUseCase.executar(idTelegram, ultimoDiaMes)).thenReturn(usuario);
+        when(compromissoRepository.listarAtivosPorUsuario(1L)).thenReturn(List.of());
+
+        ResumoDiario resultado = useCase.executar(idTelegram, ultimoDiaMes);
+
+        assertThat(resultado.saldoTotal()).isEqualByComparingTo(new BigDecimal("200.00"));
+        assertThat(resultado.cotaDiariaBase()).isEqualByComparingTo(new BigDecimal("100.00"));
+        assertThat(resultado.saldoDiarioRestanteHoje()).isEqualByComparingTo(new BigDecimal("200.00"));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package br.com.assistente.application.usecase;
 
 import br.com.assistente.domain.exception.RegraNegocioException;
+import br.com.assistente.domain.exception.UsuarioJaCadastradoException;
 import br.com.assistente.domain.model.Usuario;
 import br.com.assistente.domain.ports.in.RegistrarUsuarioUseCase;
 import br.com.assistente.domain.ports.out.CachePort;
@@ -38,25 +39,12 @@ public class RegistrarUsuarioUseCaseImpl implements RegistrarUsuarioUseCase {
             throw new RegraNegocioException("Nome deve ter no máximo 255 caracteres.");
         }
 
-        Optional<Usuario> existente = usuarioRepository.findByIdTelegram(command.idTelegram());
-
-        Usuario usuario;
-        if (existente.isPresent()) {
-            Usuario u = existente.get();
-            BigDecimal saldo = command.saldoTotal() != null ? command.saldoTotal() : u.getSaldoTotal();
-            usuario = new Usuario(
-                    u.getId(),
-                    command.idTelegram(),
-                    nome,
-                    saldo,
-                    u.getDataReferencia(),
-                    u.getTotalGastoHoje(),
-                    u.getTotalGanhoHoje()
-            );
-        } else {
-            BigDecimal saldo = command.saldoTotal() != null ? command.saldoTotal() : BigDecimal.ZERO;
-            usuario = new Usuario(null, command.idTelegram(), nome, saldo, LocalDate.now(FusoHorario.BRASILIA));
+        if (usuarioRepository.findByIdTelegram(command.idTelegram()).isPresent()) {
+            throw new UsuarioJaCadastradoException(command.idTelegram());
         }
+
+        BigDecimal saldo = command.saldoTotal() != null ? command.saldoTotal() : BigDecimal.ZERO;
+        Usuario usuario = new Usuario(null, command.idTelegram(), nome, saldo, LocalDate.now(FusoHorario.BRASILIA));
 
         Usuario salvo = usuarioRepository.save(usuario);
         cachePort.invalidar(command.idTelegram());

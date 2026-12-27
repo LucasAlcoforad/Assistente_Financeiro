@@ -2,6 +2,7 @@ package br.com.assistente.infrastructure.adapters.out.persistence;
 
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.ports.out.LancamentoRepositoryPort;
+import br.com.assistente.domain.service.NormalizadorTexto;
 import br.com.assistente.domain.vo.Frequencia;
 import br.com.assistente.domain.vo.TipoFluxo;
 import br.com.assistente.infrastructure.adapters.out.persistence.entity.LancamentoEntity;
@@ -71,9 +72,15 @@ public class LancamentoPersistenceAdapter implements LancamentoRepositoryPort {
                                              TipoFluxo tipoFluxo, Frequencia frequencia, String categoria) {
         LocalDateTime inicio = dataInicio.atStartOfDay();
         LocalDateTime fimExclusivo = dataFim.plusDays(1).atStartOfDay();
-        return jpaRepository.listarPorPeriodo(usuarioId, inicio, fimExclusivo, tipoFluxo, frequencia, categoria)
+        String categoriaNormalizada = (categoria != null && !categoria.isBlank())
+                ? NormalizadorTexto.normalizar(categoria)
+                : null;
+        return jpaRepository.listarPorPeriodo(usuarioId, inicio, fimExclusivo, tipoFluxo, frequencia, null)
                 .stream()
                 .map(LancamentoEntity::toDomain)
+                .filter(l -> categoriaNormalizada == null
+                        || (l.getCategoria() != null
+                        && NormalizadorTexto.normalizar(l.getCategoria()).equals(categoriaNormalizada)))
                 .toList();
     }
 }

@@ -17,7 +17,10 @@ public class GrpcSecurityInterceptor implements ServerInterceptor {
             Metadata.Key.of("x-service-token", Metadata.ASCII_STRING_MARSHALLER);
     public static final Metadata.Key<String> TELEGRAM_ID_KEY =
             Metadata.Key.of("x-telegram-id", Metadata.ASCII_STRING_MARSHALLER);
+    public static final Metadata.Key<String> IDEMPOTENCY_KEY =
+            Metadata.Key.of("x-idempotency-key", Metadata.ASCII_STRING_MARSHALLER);
     public static final Context.Key<Long> TELEGRAM_ID_CTX_KEY = Context.key("telegramId");
+    public static final Context.Key<String> IDEMPOTENCY_KEY_CTX_KEY = Context.key("idempotencyKey");
 
     private final String expectedToken;
 
@@ -76,7 +79,10 @@ public class GrpcSecurityInterceptor implements ServerInterceptor {
             };
         }
 
-        Context context = Context.current().withValue(TELEGRAM_ID_CTX_KEY, telegramId);
+        String idempotencyKey = headers.get(IDEMPOTENCY_KEY);
+        Context context = Context.current()
+                .withValue(TELEGRAM_ID_CTX_KEY, telegramId)
+                .withValue(IDEMPOTENCY_KEY_CTX_KEY, idempotencyKey != null ? idempotencyKey.trim() : null);
         return Contexts.interceptCall(context, call, headers, next);
     }
 }

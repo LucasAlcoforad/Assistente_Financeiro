@@ -72,6 +72,10 @@ public class CriarCompromissoRecorrenteUseCaseImpl implements CriarCompromissoRe
             if (command.parcelasTotais() == null || command.parcelasTotais() <= 0) {
                 throw new RegraNegocioException("Compromisso parcelado deve conter um número de parcelas maior que zero.");
             }
+        } else if (command.tipoRecorrencia() == TipoRecorrencia.INDEFINIDO && command.parcelasTotais() != null) {
+            throw new RegraNegocioException(
+                    "Compromisso com recorrência INDEFINIDO não deve informar parcelas. Para compras parceladas, utilize tipoRecorrencia = PARCELADO."
+            );
         }
 
         Usuario usuario = usuarioRepository.findByIdTelegram(command.idTelegram())

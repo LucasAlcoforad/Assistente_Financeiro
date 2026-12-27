@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface SpringCompromissoJpaRepository extends JpaRepository<CompromissoRecorrenteEntity, Long> {
-    List<CompromissoRecorrenteEntity> findByUsuarioIdAndAtivoTrue(Long usuarioId);
+    List<CompromissoRecorrenteEntity> findByUsuarioIdAndAtivoTrueOrderByDiaVencimentoAscIdAsc(Long usuarioId);
+    List<CompromissoRecorrenteEntity> findByUsuarioIdOrderByDiaVencimentoAscIdAsc(Long usuarioId);
     Optional<CompromissoRecorrenteEntity> findByIdAndUsuarioId(Long id, Long usuarioId);
 }

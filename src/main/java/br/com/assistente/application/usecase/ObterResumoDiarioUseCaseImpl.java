@@ -50,9 +50,16 @@ public class ObterResumoDiarioUseCaseImpl implements ObterResumoDiarioUseCase {
         Usuario usuario = processarLazyRolloverUseCase.executar(idTelegram, hoje);
         List<CompromissoRecorrente> compromissos = compromissoRepository.listarAtivosPorUsuario(usuario.getId());
 
+        BigDecimal totalProvisionadoSaidas = calculadora.calcularTotalProvisionadoSaidas(compromissos, hoje);
+        BigDecimal receitasPrevistasMes = calculadora.calcularReceitasPrevistasMes(compromissos, hoje);
         BigDecimal saldoLivre = calculadora.calcularSaldoLivre(usuario.getSaldoTotal(), compromissos, hoje);
+        BigDecimal saldoProjetadoFimMes = saldoLivre.add(receitasPrevistasMes);
+        BigDecimal saldoInicioDia = usuario.getSaldoTotal()
+                .add(usuario.getTotalGastoHoje())
+                .subtract(usuario.getTotalGanhoHoje());
+        BigDecimal saldoLivreInicioDia = calculadora.calcularSaldoLivre(saldoInicioDia, compromissos, hoje);
         int diasRestantes = calculadora.calcularDiasRestantesNoMes(hoje);
-        BigDecimal cotaBase = calculadora.calcularCotaDiariaBase(saldoLivre, diasRestantes);
+        BigDecimal cotaBase = calculadora.calcularCotaDiariaBase(saldoLivreInicioDia, diasRestantes);
         BigDecimal saldoRestanteHoje = calculadora.calcularSaldoDiarioRestanteHoje(
                 cotaBase, usuario.getTotalGastoHoje(), usuario.getTotalGanhoHoje()
         );
@@ -66,7 +73,10 @@ public class ObterResumoDiarioUseCaseImpl implements ObterResumoDiarioUseCase {
                 usuario.getTotalGastoHoje(),
                 usuario.getTotalGanhoHoje(),
                 diasRestantes,
-                hoje
+                hoje,
+                totalProvisionadoSaidas,
+                receitasPrevistasMes,
+                saldoProjetadoFimMes
         );
 
         cachePort.salvarResumo(idTelegram, resumo);

@@ -117,6 +117,19 @@ class CriarCompromissoRecorrenteUseCaseTest {
     }
 
     @Test
+    @DisplayName("Deve rejeitar compromisso INDEFINIDO quando parcelasTotais for informado")
+    void deveRejeitarIndefinidoComParcelasTotais() {
+        CriarCompromissoCommand command = new CriarCompromissoCommand(
+                123L, "Aluguel inválido", new BigDecimal("1500.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.INDEFINIDO, 5, 10, LocalDate.now()
+        );
+
+        assertThatThrownBy(() -> useCase.executar(command))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("INDEFINIDO não deve informar parcelas");
+    }
+
+    @Test
     @DisplayName("Deve rejeitar compromisso com dia de vencimento inválido fora de 1..31")
     void deveRejeitarDiaVencimentoInvalido() {
         CriarCompromissoCommand commandDiaZero = new CriarCompromissoCommand(

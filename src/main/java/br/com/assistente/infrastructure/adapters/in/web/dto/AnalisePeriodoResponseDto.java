@@ -13,10 +13,23 @@ public record AnalisePeriodoResponseDto(
         BigDecimal totalSaidas,
         BigDecimal fluxoLiquidoPeriodo,
         int totalDiasPrejuizo,
+        BigDecimal entradasMensais,
+        BigDecimal entradasDiarias,
+        BigDecimal saidasMensais,
+        BigDecimal saidasDiarias,
+        List<ResumoMensalDto> resumoMensal,
         List<DiaAnaliseDto> dias,
         List<FonteCategoriaDto> fontesEntrada,
         List<FonteCategoriaDto> fontesSaida
 ) {
+    public record ResumoMensalDto(
+            String mes,
+            BigDecimal entradas,
+            BigDecimal saidas,
+            BigDecimal fluxoLiquido
+    ) {
+    }
+
     public record DiaAnaliseDto(
             LocalDate data,
             BigDecimal entradas,
@@ -47,6 +60,13 @@ public record AnalisePeriodoResponseDto(
                 analise.totalSaidas(),
                 analise.fluxoLiquidoPeriodo(),
                 analise.totalDiasPrejuizo(),
+                analise.entradasMensais(),
+                analise.entradasDiarias(),
+                analise.saidasMensais(),
+                analise.saidasDiarias(),
+                analise.resumoMensal().stream().map(m -> new ResumoMensalDto(
+                        m.mes(), m.entradas(), m.saidas(), m.fluxoLiquido()
+                )).toList(),
                 analise.dias().stream().map(d -> new DiaAnaliseDto(
                         d.data(), d.entradas(), d.saidas(), d.fluxoLiquido(),
                         d.cotaInicial(), d.gastoDiario(), d.ganhoDiario(),

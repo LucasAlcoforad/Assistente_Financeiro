@@ -154,4 +154,28 @@ class CalculadoraFinanceiraTest {
         BigDecimal saldoRestante = calculadora.calcularSaldoDiarioRestanteHoje(null, null, null);
         assertThat(saldoRestante).isEqualByComparingTo(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("Princípio da prudência: compromisso futuro de ENTRADA não infla saldoLivre, mas aparece em receitasPrevistasMes")
+    void naoDeveAnteciparReceitaFuturaNoSaldoLivre() {
+        BigDecimal saldoTotal = new BigDecimal("5000.00");
+        LocalDate hoje = LocalDate.of(2026, 12, 27);
+
+        CompromissoRecorrente aluguel = new CompromissoRecorrente(
+                1L, 100L, "Aluguel", new BigDecimal("1800.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.INDEFINIDO, null, null, 30, true, LocalDate.of(2026, 1, 1)
+        );
+        CompromissoRecorrente salario = new CompromissoRecorrente(
+                2L, 100L, "Salário", new BigDecimal("4000.00"),
+                TipoFluxo.ENTRADA, TipoRecorrencia.INDEFINIDO, null, null, 29, true, LocalDate.of(2026, 1, 1)
+        );
+
+        BigDecimal saldoLivre = calculadora.calcularSaldoLivre(saldoTotal, List.of(aluguel, salario), hoje);
+        BigDecimal provisionadoSaidas = calculadora.calcularTotalProvisionadoSaidas(List.of(aluguel, salario), hoje);
+        BigDecimal receitasPrevistas = calculadora.calcularReceitasPrevistasMes(List.of(aluguel, salario), hoje);
+
+        assertThat(saldoLivre).isEqualByComparingTo("3200.00");
+        assertThat(provisionadoSaidas).isEqualByComparingTo("1800.00");
+        assertThat(receitasPrevistas).isEqualByComparingTo("4000.00");
+    }
 }

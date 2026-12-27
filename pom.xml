@@ -40,7 +40,7 @@
     </dependencyManagement>
 
     <dependencies>
-        <!-- Spring Web + Validation -->
+        <!-- Spring Web + Validation + Actuator -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -48,6 +48,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
         <!-- Persistence: Spring Data JPA + Oracle + Flyway -->

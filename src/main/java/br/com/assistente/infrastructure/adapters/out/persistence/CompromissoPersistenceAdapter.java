@@ -21,7 +21,15 @@ public class CompromissoPersistenceAdapter implements CompromissoRepositoryPort 
 
     @Override
     public List<CompromissoRecorrente> listarAtivosPorUsuario(Long usuarioId) {
-        return jpaRepository.findByUsuarioIdAndAtivoTrue(usuarioId)
+        return jpaRepository.findByUsuarioIdAndAtivoTrueOrderByDiaVencimentoAscIdAsc(usuarioId)
+                .stream()
+                .map(CompromissoRecorrenteEntity::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<CompromissoRecorrente> listarTodosPorUsuario(Long usuarioId) {
+        return jpaRepository.findByUsuarioIdOrderByDiaVencimentoAscIdAsc(usuarioId)
                 .stream()
                 .map(CompromissoRecorrenteEntity::toDomain)
                 .toList();

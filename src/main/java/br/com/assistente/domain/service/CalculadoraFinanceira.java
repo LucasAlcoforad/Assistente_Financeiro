@@ -36,20 +36,31 @@ public class CalculadoraFinanceira {
 
     public BigDecimal calcularSaldoLivre(BigDecimal saldoTotal, List<CompromissoRecorrente> compromissos, LocalDate hoje) {
         BigDecimal saldo = saldoTotal != null ? saldoTotal : BigDecimal.ZERO;
-        BigDecimal totalCompromissos = BigDecimal.ZERO;
+        BigDecimal totalSaidasProvisionadas = calcularTotalProvisionadoSaidas(compromissos, hoje);
+        return saldo.subtract(totalSaidasProvisionadas).setScale(2, RoundingMode.HALF_UP);
+    }
 
+    public BigDecimal calcularTotalProvisionadoSaidas(List<CompromissoRecorrente> compromissos, LocalDate hoje) {
+        BigDecimal total = BigDecimal.ZERO;
         if (compromissos != null) {
             for (CompromissoRecorrente c : compromissos) {
-                if (c != null && c.estaPendenteNoMes(hoje)) {
-                    if (c.getTipoFluxo() == TipoFluxo.SAIDA) {
-                        totalCompromissos = totalCompromissos.add(c.getValor());
-                    } else if (c.getTipoFluxo() == TipoFluxo.ENTRADA) {
-                        totalCompromissos = totalCompromissos.subtract(c.getValor());
-                    }
+                if (c != null && c.estaPendenteNoMes(hoje) && c.getTipoFluxo() == TipoFluxo.SAIDA) {
+                    total = total.add(c.getValor());
                 }
             }
         }
+        return total.setScale(2, RoundingMode.HALF_UP);
+    }
 
-        return saldo.subtract(totalCompromissos).setScale(2, RoundingMode.HALF_UP);
+    public BigDecimal calcularReceitasPrevistasMes(List<CompromissoRecorrente> compromissos, LocalDate hoje) {
+        BigDecimal total = BigDecimal.ZERO;
+        if (compromissos != null) {
+            for (CompromissoRecorrente c : compromissos) {
+                if (c != null && c.estaPendenteNoMes(hoje) && c.getTipoFluxo() == TipoFluxo.ENTRADA) {
+                    total = total.add(c.getValor());
+                }
+            }
+        }
+        return total.setScale(2, RoundingMode.HALF_UP);
     }
 }

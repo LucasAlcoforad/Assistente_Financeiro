@@ -11,9 +11,12 @@ import br.com.assistente.domain.ports.out.CompromissoRepositoryPort;
 import br.com.assistente.domain.ports.out.HistoricoDiarioRepositoryPort;
 import br.com.assistente.domain.ports.out.LancamentoRepositoryPort;
 import br.com.assistente.domain.service.CalculadoraFinanceira;
+import br.com.assistente.domain.service.NormalizadorTexto;
 import br.com.assistente.domain.vo.AnalisePeriodo;
 import br.com.assistente.domain.vo.AnalisePeriodo.DiaAnalise;
 import br.com.assistente.domain.vo.AnalisePeriodo.FonteCategoria;
+import br.com.assistente.domain.vo.AnalisePeriodo.ResumoMensal;
+import br.com.assistente.domain.vo.Frequencia;
 import br.com.assistente.domain.vo.FusoHorario;
 import br.com.assistente.domain.vo.TipoFluxo;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 @Service
@@ -83,20 +87,40 @@ public class ObterAnalisePeriodoUseCaseImpl implements ObterAnalisePeriodoUseCas
 
         BigDecimal totalEntradas = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal totalSaidas = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal entradasMensais = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal entradasDiarias = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal saidasMensais = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal saidasDiarias = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        Map<YearMonth, BigDecimal> entradasPorMes = new TreeMap<>();
+        Map<YearMonth, BigDecimal> saidasPorMes = new TreeMap<>();
 
         for (Lancamento l : lancamentos) {
             LocalDate dia = l.getDataLancamento().toLocalDate();
+            YearMonth ym = YearMonth.from(dia);
             BigDecimal valor = l.getValor().setScale(2, RoundingMode.HALF_UP);
-            String cat = (l.getCategoria() == null || l.getCategoria().isBlank()) ? SEM_CATEGORIA : l.getCategoria();
+            String catExibicao = (l.getCategoria() == null || l.getCategoria().isBlank()) ? SEM_CATEGORIA : l.getCategoria().trim();
+            String catChave = SEM_CATEGORIA.equals(catExibicao) ? SEM_CATEGORIA : NormalizadorTexto.normalizar(catExibicao);
 
             if (l.getTipoFluxo() == TipoFluxo.ENTRADA) {
                 totalEntradas = totalEntradas.add(valor);
+                if (l.getFrequencia() == Frequencia.MENSAL) {
+                    entradasMensais = entradasMensais.add(valor);
+                } else {
+                    entradasDiarias = entradasDiarias.add(valor);
+                }
                 entradasPorDia.merge(dia, valor, BigDecimal::add);
-                mapaFontesEntrada.computeIfAbsent(cat, k -> new AcumuladorCategoria()).adicionar(valor);
+                entradasPorMes.merge(ym, valor, BigDecimal::add);
+                mapaFontesEntrada.computeIfAbsent(catChave, k -> new AcumuladorCategoria(catExibicao)).adicionar(valor);
             } else if (l.getTipoFluxo() == TipoFluxo.SAIDA) {
                 totalSaidas = totalSaidas.add(valor);
+                if (l.getFrequencia() == Frequencia.MENSAL) {
+                    saidasMensais = saidasMensais.add(valor);
+                } else {
+                    saidasDiarias = saidasDiarias.add(valor);
+                }
                 saidasPorDia.merge(dia, valor, BigDecimal::add);
-                mapaFontesSaida.computeIfAbsent(cat, k -> new AcumuladorCategoria()).adicionar(valor);
+                saidasPorMes.merge(ym, valor, BigDecimal::add);
+                mapaFontesSaida.computeIfAbsent(catChave, k -> new AcumuladorCategoria(catExibicao)).adicionar(valor);
             }
         }
 
@@ -173,28 +197,46 @@ public class ObterAnalisePeriodoUseCaseImpl implements ObterAnalisePeriodoUseCas
         List<FonteCategoria> fontesSaida = montarFontes(mapaFontesSaida, totalSaidas);
         BigDecimal fluxoLiquidoPeriodo = totalEntradas.subtract(totalSaidas).setScale(2, RoundingMode.HALF_UP);
 
+        TreeSet<YearMonth> mesesOrdenados = new TreeSet<>();
+        mesesOrdenados.addAll(entradasPorMes.keySet());
+        mesesOrdenados.addAll(saidasPorMes.keySet());
+        List<ResumoMensal> resumoMensal = mesesOrdenados.stream()
+                .map(ym -> {
+                    BigDecimal ent = entradasPorMes.getOrDefault(ym, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+                    BigDecimal sai = saidasPorMes.getOrDefault(ym, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+                    return new ResumoMensal(ym.toString(), ent, sai, ent.subtract(sai).setScale(2, RoundingMode.HALF_UP));
+                })
+                .toList();
+
         return new AnalisePeriodo(
                 inicio, fim, totalEntradas, totalSaidas, fluxoLiquidoPeriodo,
-                totalDiasPrejuizo, dias, fontesEntrada, fontesSaida
+                totalDiasPrejuizo, dias, fontesEntrada, fontesSaida,
+                entradasMensais, entradasDiarias, saidasMensais, saidasDiarias, resumoMensal
         );
     }
 
     private List<FonteCategoria> montarFontes(Map<String, AcumuladorCategoria> mapa, BigDecimal totalGeral) {
         return mapa.entrySet().stream()
                 .map(entry -> {
-                    BigDecimal total = entry.getValue().total.setScale(2, RoundingMode.HALF_UP);
+                    AcumuladorCategoria acc = entry.getValue();
+                    BigDecimal total = acc.total.setScale(2, RoundingMode.HALF_UP);
                     BigDecimal percentual = totalGeral.compareTo(BigDecimal.ZERO) > 0
                             ? total.multiply(CEM).divide(totalGeral, 2, RoundingMode.HALF_UP)
                             : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-                    return new FonteCategoria(entry.getKey(), total, entry.getValue().quantidade, percentual);
+                    return new FonteCategoria(acc.label, total, acc.quantidade, percentual);
                 })
                 .sorted(Comparator.comparing(FonteCategoria::total).reversed())
                 .toList();
     }
 
     private static class AcumuladorCategoria {
+        final String label;
         BigDecimal total = BigDecimal.ZERO;
         int quantidade = 0;
+
+        AcumuladorCategoria(String label) {
+            this.label = label;
+        }
 
         void adicionar(BigDecimal valor) {
             this.total = this.total.add(valor);

@@ -19,7 +19,22 @@ public interface AtualizarCompromissoRecorrenteUseCase {
             TipoFluxo tipoFluxo,
             TipoRecorrencia tipoRecorrencia,
             Integer parcelasTotais,
+            Integer parcelasRestantes,
             Integer diaVencimento
     ) {
+        public AtualizarCompromissoCommand(
+                Long idTelegram,
+                Long idCompromisso,
+                String descricao,
+                String categoria,
+                BigDecimal valor,
+                TipoFluxo tipoFluxo,
+                TipoRecorrencia tipoRecorrencia,
+                Integer parcelasTotais,
+                Integer diaVencimento
+        ) {
+            this(idTelegram, idCompromisso, descricao, categoria, valor, tipoFluxo, tipoRecorrencia,
+                    parcelasTotais, null, diaVencimento);
+        }
     }
 }

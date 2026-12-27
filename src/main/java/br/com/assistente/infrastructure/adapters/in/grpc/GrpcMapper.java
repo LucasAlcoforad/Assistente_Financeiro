@@ -7,7 +7,9 @@ import br.com.assistente.domain.model.Usuario;
 import br.com.assistente.domain.vo.AnalisePeriodo;
 import br.com.assistente.domain.vo.AnalisePeriodo.DiaAnalise;
 import br.com.assistente.domain.vo.AnalisePeriodo.FonteCategoria;
+import br.com.assistente.domain.vo.AnalisePeriodo.ResumoMensal;
 import br.com.assistente.domain.vo.Frequencia;
+import br.com.assistente.domain.vo.FusoHorario;
 import br.com.assistente.domain.vo.ResumoDiario;
 import br.com.assistente.domain.vo.TipoFluxo;
 import br.com.assistente.domain.vo.TipoRecorrencia;
@@ -18,6 +20,7 @@ import br.com.assistente.infrastructure.adapters.in.grpc.proto.FonteCategoriaPro
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.FrequenciaProto;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.LancamentoResponse;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.ResumoDiarioResponse;
+import br.com.assistente.infrastructure.adapters.in.grpc.proto.ResumoMensalProto;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.TipoFluxoProto;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.TipoRecorrenciaProto;
 import br.com.assistente.infrastructure.adapters.in.grpc.proto.UsuarioResponse;
@@ -25,6 +28,7 @@ import br.com.assistente.infrastructure.adapters.in.grpc.proto.UsuarioResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
@@ -131,6 +135,9 @@ public final class GrpcMapper {
     }
 
     public static ResumoDiarioResponse toResumoDiarioResponse(ResumoDiario resumo) {
+        BigDecimal deficitMensal = resumo.saldoLivre() != null && resumo.saldoLivre().compareTo(BigDecimal.ZERO) < 0
+                ? resumo.saldoLivre().abs()
+                : BigDecimal.ZERO;
         ResumoDiarioResponse.Builder builder = ResumoDiarioResponse.newBuilder()
                 .setIdTelegram(resumo.idTelegram() != null ? resumo.idTelegram() : 0L)
                 .setSaldoTotalCentavos(bigDecimalToCentavos(resumo.saldoTotal()))
@@ -139,7 +146,13 @@ public final class GrpcMapper {
                 .setSaldoDiarioRestanteHojeCentavos(bigDecimalToCentavos(resumo.saldoDiarioRestanteHoje()))
                 .setTotalGastoHojeCentavos(bigDecimalToCentavos(resumo.totalGastoHoje()))
                 .setTotalGanhoHojeCentavos(bigDecimalToCentavos(resumo.totalGanhoHoje()))
-                .setDiasRestantesMes(resumo.diasRestantesMes());
+                .setDiasRestantesMes(resumo.diasRestantesMes())
+                .setTotalProvisionadoSaidasCentavos(bigDecimalToCentavos(resumo.totalProvisionadoSaidas()))
+                .setReceitasPrevistasMesCentavos(bigDecimalToCentavos(resumo.receitasPrevistasMes()))
+                .setSaldoProjetadoFimMesCentavos(bigDecimalToCentavos(resumo.saldoProjetadoFimMes()))
+                .setDeficitMensalCentavos(bigDecimalToCentavos(deficitMensal))
+                .setMoeda("BRL")
+                .setFusoHorario(FusoHorario.BRASILIA.getId());
         if (resumo.dataReferencia() != null) {
             builder.setDataReferencia(resumo.dataReferencia().format(DateTimeFormatter.ISO_LOCAL_DATE));
         }
@@ -155,7 +168,11 @@ public final class GrpcMapper {
                 .setValorCentavos(bigDecimalToCentavos(lancamento.getValor()))
                 .setDescricao(lancamento.getDescricao() != null ? lancamento.getDescricao() : "");
         if (lancamento.getDataLancamento() != null) {
-            builder.setDataLancamento(lancamento.getDataLancamento().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
+            builder.setDataLancamento(
+                    lancamento.getDataLancamento().atZone(FusoHorario.BRASILIA)
+                            .toOffsetDateTime()
+                            .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+            );
         }
         if (lancamento.getIdCompromissoOrigem() != null) {
             builder.setIdCompromissoOrigem(lancamento.getIdCompromissoOrigem());
@@ -167,6 +184,10 @@ public final class GrpcMapper {
     }
 
     public static CompromissoResponse toCompromissoResponse(CompromissoRecorrente compromisso) {
+        LocalDate hoje = LocalDate.now(FusoHorario.BRASILIA);
+        boolean pendenteMes = compromisso.estaPendenteNoMes(hoje);
+        boolean liquidadoMes = compromisso.isAtivo() && !pendenteMes;
+
         CompromissoResponse.Builder builder = CompromissoResponse.newBuilder()
                 .setId(compromisso.getId() != null ? compromisso.getId() : 0L)
                 .setUsuarioId(compromisso.getUsuarioId() != null ? compromisso.getUsuarioId() : 0L)
@@ -174,7 +195,8 @@ public final class GrpcMapper {
                 .setValorCentavos(bigDecimalToCentavos(compromisso.getValor()))
                 .setTipoFluxo(toProto(compromisso.getTipoFluxo()))
                 .setTipoRecorrencia(toProto(compromisso.getTipoRecorrencia()))
-                .setAtivo(compromisso.isAtivo());
+                .setAtivo(compromisso.isAtivo())
+                .setLiquidadoNoMesAtual(liquidadoMes);
         if (compromisso.getParcelasTotais() != null) {
             builder.setParcelasTotais(compromisso.getParcelasTotais());
         }
@@ -190,6 +212,26 @@ public final class GrpcMapper {
         if (compromisso.getCategoria() != null) {
             builder.setCategoria(compromisso.getCategoria());
         }
+        if (compromisso.getTipoRecorrencia() == TipoRecorrencia.PARCELADO
+                && compromisso.getParcelasTotais() != null
+                && compromisso.getParcelasRestantes() != null) {
+            int restantes = compromisso.getParcelasRestantes();
+            int totais = compromisso.getParcelasTotais();
+            if (compromisso.getValor() != null) {
+                builder.setValorTotalRestanteCentavos(
+                        bigDecimalToCentavos(compromisso.getValor().multiply(BigDecimal.valueOf(restantes)))
+                );
+            }
+            int pagas = Math.max(0, totais - restantes);
+            int parcelaAtual = restantes == 0 ? totais : Math.min(totais, pagas + 1);
+            builder.setParcelaAtual(parcelaAtual);
+            if (restantes > 0) {
+                YearMonth mesAtual = YearMonth.from(hoje);
+                int mesesAdicionais = pendenteMes ? (restantes - 1) : restantes;
+                LocalDate termino = compromisso.vencimentoNoMes(mesAtual.plusMonths(mesesAdicionais));
+                builder.setDataTerminoPrevista(termino.format(DateTimeFormatter.ISO_LOCAL_DATE));
+            }
+        }
         return builder.build();
     }
 
@@ -200,7 +242,11 @@ public final class GrpcMapper {
                 .setTotalEntradasCentavos(bigDecimalToCentavos(analise.totalEntradas()))
                 .setTotalSaidasCentavos(bigDecimalToCentavos(analise.totalSaidas()))
                 .setFluxoLiquidoPeriodoCentavos(bigDecimalToCentavos(analise.fluxoLiquidoPeriodo()))
-                .setTotalDiasPrejuizo(analise.totalDiasPrejuizo());
+                .setTotalDiasPrejuizo(analise.totalDiasPrejuizo())
+                .setEntradasMensaisCentavos(bigDecimalToCentavos(analise.entradasMensais()))
+                .setEntradasDiariasCentavos(bigDecimalToCentavos(analise.entradasDiarias()))
+                .setSaidasMensaisCentavos(bigDecimalToCentavos(analise.saidasMensais()))
+                .setSaidasDiariasCentavos(bigDecimalToCentavos(analise.saidasDiarias()));
 
         for (DiaAnalise d : analise.dias()) {
             DiaAnaliseProto.Builder db = DiaAnaliseProto.newBuilder()
@@ -228,6 +274,14 @@ public final class GrpcMapper {
         }
         for (FonteCategoria f : analise.fontesSaida()) {
             builder.addFontesSaida(toFonteProto(f));
+        }
+        for (ResumoMensal m : analise.resumoMensal()) {
+            builder.addResumoMensal(ResumoMensalProto.newBuilder()
+                    .setMes(m.mes())
+                    .setEntradasCentavos(bigDecimalToCentavos(m.entradas()))
+                    .setSaidasCentavos(bigDecimalToCentavos(m.saidas()))
+                    .setFluxoLiquidoCentavos(bigDecimalToCentavos(m.fluxoLiquido()))
+                    .build());
         }
         return builder.build();
     }

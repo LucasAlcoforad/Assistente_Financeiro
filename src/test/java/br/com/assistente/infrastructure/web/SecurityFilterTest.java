@@ -1,7 +1,10 @@
 package br.com.assistente.infrastructure.web;
 
+import br.com.assistente.domain.ports.in.AjustarSaldoUsuarioUseCase;
+import br.com.assistente.domain.ports.in.AtualizarPerfilUsuarioUseCase;
 import br.com.assistente.domain.ports.in.ObterResumoDiarioUseCase;
 import br.com.assistente.domain.ports.in.RegistrarUsuarioUseCase;
+import br.com.assistente.domain.ports.out.UsuarioRepositoryPort;
 import br.com.assistente.domain.vo.ResumoDiario;
 import br.com.assistente.infrastructure.adapters.in.web.GlobalExceptionHandler;
 import br.com.assistente.infrastructure.adapters.in.web.SecurityFilter;
@@ -36,6 +39,15 @@ class SecurityFilterTest {
 
     @MockitoBean
     private RegistrarUsuarioUseCase registrarUsuarioUseCase;
+
+    @MockitoBean
+    private AtualizarPerfilUsuarioUseCase atualizarPerfilUsuarioUseCase;
+
+    @MockitoBean
+    private AjustarSaldoUsuarioUseCase ajustarSaldoUsuarioUseCase;
+
+    @MockitoBean
+    private UsuarioRepositoryPort usuarioRepository;
 
     @Test
     void deveRetornar401QuandoTokenAusenteOuInvalido() throws Exception {

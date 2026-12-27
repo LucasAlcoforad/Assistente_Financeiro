@@ -1,6 +1,7 @@
 package br.com.assistente.application.usecase;
 
 import br.com.assistente.domain.exception.RecursoNaoEncontradoException;
+import br.com.assistente.domain.exception.RegraNegocioException;
 import br.com.assistente.domain.model.CompromissoRecorrente;
 import br.com.assistente.domain.model.Usuario;
 import br.com.assistente.domain.ports.in.AtualizarCompromissoRecorrenteUseCase.AtualizarCompromissoCommand;
@@ -99,5 +100,79 @@ class GerenciarCompromissoUseCaseTest {
 
         assertThatThrownBy(() -> desativarUseCase.executar(123L, 99L))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    void deveAjustarParcelasRestantesPeloDeltaAoAumentarOuDiminuirParcelasTotais() {
+        Usuario usuario = new Usuario(1L, 123L, "Lucas", new BigDecimal("3000.00"), LocalDate.of(2026, 12, 25));
+        // 10 parcelas totais, 7 restantes (3 já pagas)
+        CompromissoRecorrente existente = new CompromissoRecorrente(
+                10L, 1L, "Notebook", "Eletronicos", new BigDecimal("250.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.PARCELADO, 10, 7, 29, true, LocalDate.of(2026, 9, 29)
+        );
+
+        when(usuarioRepository.findByIdTelegram(123L)).thenReturn(Optional.of(usuario));
+        when(compromissoRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(compromissoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        // Aumentou 10 -> 12 (+2): restantes deve ir 7 -> 9
+        CompromissoRecorrente aumentado = atualizarUseCase.executar(new AtualizarCompromissoCommand(
+                123L, 10L, "Notebook 12x", "Eletronicos", new BigDecimal("200.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.PARCELADO, 12, null, 29
+        ));
+        assertThat(aumentado.getParcelasTotais()).isEqualTo(12);
+        assertThat(aumentado.getParcelasRestantes()).isEqualTo(9);
+        assertThat(aumentado.isAtivo()).isTrue();
+
+        // Diminuiu 10 -> 8 (-2): restantes deve ir 7 -> 5
+        CompromissoRecorrente diminuido = atualizarUseCase.executar(new AtualizarCompromissoCommand(
+                123L, 10L, "Notebook 8x", "Eletronicos", new BigDecimal("300.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.PARCELADO, 8, null, 29
+        ));
+        assertThat(diminuido.getParcelasTotais()).isEqualTo(8);
+        assertThat(diminuido.getParcelasRestantes()).isEqualTo(5);
+    }
+
+    @Test
+    void deveRespeitarParcelasRestantesQuandoInformadoExplicitamenteNaMesmaChamada() {
+        Usuario usuario = new Usuario(1L, 123L, "Lucas", new BigDecimal("3000.00"), LocalDate.of(2026, 12, 25));
+        CompromissoRecorrente existente = new CompromissoRecorrente(
+                10L, 1L, "Notebook", "Eletronicos", new BigDecimal("250.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.PARCELADO, 10, 7, 29, true, LocalDate.of(2026, 9, 29)
+        );
+
+        when(usuarioRepository.findByIdTelegram(123L)).thenReturn(Optional.of(usuario));
+        when(compromissoRepository.findById(10L)).thenReturn(Optional.of(existente));
+        when(compromissoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        CompromissoRecorrente atualizado = atualizarUseCase.executar(new AtualizarCompromissoCommand(
+                123L, 10L, "Notebook renegociado", "Eletronicos", new BigDecimal("200.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.PARCELADO, 12, 4, 29
+        ));
+        assertThat(atualizado.getParcelasTotais()).isEqualTo(12);
+        assertThat(atualizado.getParcelasRestantes()).isEqualTo(4);
+
+        // Rejeita parcelasRestantes > parcelasTotais
+        assertThatThrownBy(() -> atualizarUseCase.executar(new AtualizarCompromissoCommand(
+                123L, 10L, "Notebook invalido", "Eletronicos", new BigDecimal("200.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.PARCELADO, 12, 13, 29
+        ))).isInstanceOf(RegraNegocioException.class);
+    }
+
+    @Test
+    void deveRejeitarAtualizacaoIndefinidoComParcelasInformadas() {
+        assertThatThrownBy(() -> atualizarUseCase.executar(new AtualizarCompromissoCommand(
+                123L, 10L, "Internet", "Casa", new BigDecimal("130.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.INDEFINIDO, 5, null, 20
+        )))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("INDEFINIDO não deve informar parcelas");
+
+        assertThatThrownBy(() -> atualizarUseCase.executar(new AtualizarCompromissoCommand(
+                123L, 10L, "Internet", "Casa", new BigDecimal("130.00"),
+                TipoFluxo.SAIDA, TipoRecorrencia.INDEFINIDO, null, 2, 20
+        )))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("INDEFINIDO não deve informar parcelas");
     }
 }

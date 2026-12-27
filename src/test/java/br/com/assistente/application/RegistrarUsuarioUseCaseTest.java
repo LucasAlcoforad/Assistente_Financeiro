@@ -2,6 +2,7 @@ package br.com.assistente.application;
 
 import br.com.assistente.application.usecase.RegistrarUsuarioUseCaseImpl;
 import br.com.assistente.domain.exception.RegraNegocioException;
+import br.com.assistente.domain.exception.UsuarioJaCadastradoException;
 import br.com.assistente.domain.model.Usuario;
 import br.com.assistente.domain.ports.in.RegistrarUsuarioUseCase.RegistrarUsuarioCommand;
 import br.com.assistente.domain.ports.out.CachePort;
@@ -55,21 +56,16 @@ class RegistrarUsuarioUseCaseTest {
     }
 
     @Test
-    void deveManterSaldoAtualAoAtualizarUsuarioSemInformarNovoSaldo() {
+    void deveRejeitarReRegistroDeUsuarioJaExistenteComConflito() {
         Usuario existente = new Usuario(
                 5L, 200L, "Antigo", new BigDecimal("1800.00"),
                 LocalDate.of(2026, 11, 14), new BigDecimal("40.00"), BigDecimal.ZERO
         );
         when(usuarioRepository.findByIdTelegram(200L)).thenReturn(Optional.of(existente));
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Usuario salvo = useCase.executar(new RegistrarUsuarioCommand(200L, "Novo Nome", null));
-
-        assertThat(salvo.getId()).isEqualTo(5L);
-        assertThat(salvo.getNome()).isEqualTo("Novo Nome");
-        assertThat(salvo.getSaldoTotal()).isEqualByComparingTo("1800.00");
-        assertThat(salvo.getTotalGastoHoje()).isEqualByComparingTo("40.00");
-        verify(cachePort).invalidar(200L);
+        assertThatThrownBy(() -> useCase.executar(new RegistrarUsuarioCommand(200L, "Novo Nome", null)))
+                .isInstanceOf(UsuarioJaCadastradoException.class)
+                .hasMessageContaining("já cadastrado");
     }
 
     @Test

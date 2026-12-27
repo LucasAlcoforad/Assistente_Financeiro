@@ -61,6 +61,12 @@ public class AtualizarCompromissoRecorrenteUseCaseImpl implements AtualizarCompr
                 && (command.parcelasTotais() == null || command.parcelasTotais() <= 0)) {
             throw new RegraNegocioException("Compromisso parcelado deve conter um número de parcelas maior que zero.");
         }
+        if (command.tipoRecorrencia() == TipoRecorrencia.INDEFINIDO
+                && (command.parcelasTotais() != null || command.parcelasRestantes() != null)) {
+            throw new RegraNegocioException(
+                    "Compromisso com recorrência INDEFINIDO não deve informar parcelas. Para compras parceladas, utilize tipoRecorrencia = PARCELADO."
+            );
+        }
 
         Usuario usuario = usuarioRepository.findByIdTelegram(command.idTelegram())
                 .orElseThrow(() -> new UsuarioNaoEncontradoException(command.idTelegram()));
@@ -71,12 +77,24 @@ public class AtualizarCompromissoRecorrenteUseCaseImpl implements AtualizarCompr
 
         Integer parcelasRestantes = null;
         if (command.tipoRecorrencia() == TipoRecorrencia.PARCELADO) {
-            if (existente.getTipoRecorrencia() == TipoRecorrencia.PARCELADO && existente.getParcelasRestantes() != null) {
-                parcelasRestantes = Math.min(existente.getParcelasRestantes(), command.parcelasTotais());
+            if (command.parcelasRestantes() != null) {
+                if (command.parcelasRestantes() < 0 || command.parcelasRestantes() > command.parcelasTotais()) {
+                    throw new RegraNegocioException(
+                            "Parcelas restantes deve estar entre 0 e o total de parcelas (" + command.parcelasTotais() + ")."
+                    );
+                }
+                parcelasRestantes = command.parcelasRestantes();
+            } else if (existente.getTipoRecorrencia() == TipoRecorrencia.PARCELADO
+                    && existente.getParcelasTotais() != null
+                    && existente.getParcelasRestantes() != null) {
+                int delta = command.parcelasTotais() - existente.getParcelasTotais();
+                parcelasRestantes = Math.max(0, Math.min(command.parcelasTotais(), existente.getParcelasRestantes() + delta));
             } else {
                 parcelasRestantes = command.parcelasTotais();
             }
         }
+
+        boolean ativo = (parcelasRestantes != null && parcelasRestantes == 0) ? false : existente.isAtivo();
 
         CompromissoRecorrente atualizado = new CompromissoRecorrente(
                 existente.getId(),
@@ -89,7 +107,7 @@ public class AtualizarCompromissoRecorrenteUseCaseImpl implements AtualizarCompr
                 command.tipoRecorrencia() == TipoRecorrencia.PARCELADO ? command.parcelasTotais() : null,
                 parcelasRestantes,
                 command.diaVencimento(),
-                existente.isAtivo(),
+                ativo,
                 existente.getDataInicio()
         );
 

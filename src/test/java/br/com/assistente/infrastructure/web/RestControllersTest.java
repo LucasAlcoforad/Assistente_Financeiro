@@ -4,8 +4,10 @@ import br.com.assistente.domain.exception.UsuarioNaoEncontradoException;
 import br.com.assistente.domain.model.CompromissoRecorrente;
 import br.com.assistente.domain.model.Lancamento;
 import br.com.assistente.domain.model.Usuario;
+import br.com.assistente.domain.ports.in.AjustarSaldoUsuarioUseCase;
 import br.com.assistente.domain.ports.in.AtualizarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.in.AtualizarLancamentoUseCase;
+import br.com.assistente.domain.ports.in.AtualizarPerfilUsuarioUseCase;
 import br.com.assistente.domain.ports.in.CriarCompromissoRecorrenteUseCase;
 import br.com.assistente.domain.ports.in.CriarLancamentoUseCase;
 import br.com.assistente.domain.ports.in.DesativarCompromissoRecorrenteUseCase;
@@ -56,6 +58,10 @@ class RestControllersTest {
     private ObterResumoDiarioUseCase obterResumoDiarioUseCase;
     @MockitoBean
     private RegistrarUsuarioUseCase registrarUsuarioUseCase;
+    @MockitoBean
+    private AtualizarPerfilUsuarioUseCase atualizarPerfilUsuarioUseCase;
+    @MockitoBean
+    private AjustarSaldoUsuarioUseCase ajustarSaldoUsuarioUseCase;
     @MockitoBean
     private CriarLancamentoUseCase criarLancamentoUseCase;
     @MockitoBean
@@ -143,6 +149,57 @@ class RestControllersTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"descricao\":\"Monitor 4x\",\"valor\":250.00,\"tipoFluxo\":\"SAIDA\",\"tipoRecorrencia\":\"PARCELADO\",\"parcelasTotais\":4,\"diaVencimento\":10}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.parcelasRestantes").value(4));
+                .andExpect(jsonPath("$.parcelasRestantes").value(4))
+                .andExpect(jsonPath("$.valorTotalRestante").value(1000.00))
+                .andExpect(jsonPath("$.parcelaAtual").value(1));
+    }
+
+    @Test
+    void deveRetornarErroEstruturadoComCodeEFieldErrorsParaParametroInvalidoEValidacao() throws Exception {
+        mockMvc.perform(get("/api/v1/lancamentos")
+                        .param("tipoFluxo", "INVALIDO")
+                        .header("X-Service-Token", "secret-bot-token")
+                        .header("X-Telegram-Id", "123"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"))
+                .andExpect(jsonPath("$.erro").exists())
+                .andExpect(jsonPath("$.fieldErrors[0].campo").value("tipoFluxo"));
+
+        mockMvc.perform(post("/api/v1/lancamentos")
+                        .header("X-Service-Token", "secret-bot-token")
+                        .header("X-Telegram-Id", "123")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valor\":-5}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDACAO_INVALIDA"))
+                .andExpect(jsonPath("$.fieldErrors.length()").value(3));
+    }
+
+    @Test
+    void devePaginarEFiltrarPorBuscaESemCategoriaNoExtrato() throws Exception {
+        Lancamento l1 = new Lancamento(1L, 1L, TipoFluxo.SAIDA, Frequencia.DIARIO,
+                new BigDecimal("50.00"), "Café com cliente", "Alimentação", LocalDateTime.of(2026, 12, 27, 10, 0), null);
+        Lancamento l2 = new Lancamento(2L, 1L, TipoFluxo.SAIDA, Frequencia.DIARIO,
+                new BigDecimal("30.00"), "Uber aeroporto", null, LocalDateTime.of(2026, 12, 27, 11, 0), null);
+        when(listarLancamentosPorPeriodoUseCase.executar(any())).thenReturn(java.util.List.of(l1, l2));
+
+        mockMvc.perform(get("/api/v1/lancamentos")
+                        .param("busca", "cafe")
+                        .header("X-Service-Token", "secret-bot-token")
+                        .header("X-Telegram-Id", "123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].dataLancamento").value("2026-12-27T10:00:00-03:00"));
+
+        mockMvc.perform(get("/api/v1/lancamentos")
+                        .param("semCategoria", "true")
+                        .param("page", "0")
+                        .param("size", "1")
+                        .header("X-Service-Token", "secret-bot-token")
+                        .header("X-Telegram-Id", "123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(2));
     }
 }

@@ -35,12 +35,29 @@ message IdRequest {
 
 service UsuarioGrpcService {
   rpc RegistrarUsuario (RegistrarUsuarioRequest) returns (UsuarioResponse);
+  rpc ObterUsuario (VazioRequest) returns (UsuarioResponse);
+  rpc AtualizarPerfil (AtualizarPerfilRequest) returns (UsuarioResponse);
+  rpc AjustarSaldo (AjustarSaldoRequest) returns (AjusteSaldoResponse);
   rpc ObterResumoDiario (VazioRequest) returns (ResumoDiarioResponse);
 }
 
 message RegistrarUsuarioRequest {
   string nome = 1;
   optional int64 saldo_total_centavos = 2;
+}
+
+message AtualizarPerfilRequest {
+  string nome = 1;
+}
+
+message AjustarSaldoRequest {
+  int64 novo_saldo_total_centavos = 1;
+  optional string motivo = 2;
+}
+
+message AjusteSaldoResponse {
+  UsuarioResponse usuario = 1;
+  optional LancamentoResponse lancamento_ajuste = 2;
 }
 
 message UsuarioResponse {
@@ -63,12 +80,19 @@ message ResumoDiarioResponse {
   int64 total_ganho_hoje_centavos = 7;
   int32 dias_restantes_mes = 8;
   string data_referencia = 9;
+  int64 total_provisionado_saidas_centavos = 10;
+  int64 receitas_previstas_mes_centavos = 11;
+  int64 saldo_projetado_fim_mes_centavos = 12;
+  int64 deficit_mensal_centavos = 13;
+  string moeda = 14;
+  string fuso_horario = 15;
 }
 
 // ==================== LancamentoGrpcService ====================
 
 service LancamentoGrpcService {
   rpc CriarLancamento (CriarLancamentoRequest) returns (LancamentoResponse);
+  rpc BuscarLancamentoPorId (IdRequest) returns (LancamentoResponse);
   rpc ListarLancamentosHoje (VazioRequest) returns (ListarLancamentosResponse);
   rpc ListarLancamentosPorPeriodo (ListarLancamentosPorPeriodoRequest) returns (ListarLancamentosResponse);
   rpc AtualizarLancamento (AtualizarLancamentoRequest) returns (LancamentoResponse);
@@ -99,6 +123,10 @@ message ListarLancamentosPorPeriodoRequest {
   optional TipoFluxoProto tipo_fluxo = 3;
   optional FrequenciaProto frequencia = 4;
   optional string categoria = 5;
+  optional string busca = 6;
+  optional bool sem_categoria = 7;
+  optional int32 page = 8;
+  optional int32 size = 9;
 }
 
 message LancamentoResponse {
@@ -115,13 +143,19 @@ message LancamentoResponse {
 
 message ListarLancamentosResponse {
   repeated LancamentoResponse lancamentos = 1;
+  int32 total_count = 2;
+  int32 page = 3;
+  int32 size = 4;
+  int32 total_pages = 5;
 }
 
 // ==================== CompromissoGrpcService ====================
 
 service CompromissoGrpcService {
   rpc CriarCompromisso (CriarCompromissoRequest) returns (CompromissoResponse);
+  rpc BuscarCompromissoPorId (IdRequest) returns (CompromissoResponse);
   rpc ListarCompromissosAtivos (VazioRequest) returns (ListarCompromissosResponse);
+  rpc ListarCompromissos (ListarCompromissosRequest) returns (ListarCompromissosResponse);
   rpc AtualizarCompromisso (AtualizarCompromissoRequest) returns (CompromissoResponse);
   rpc DesativarCompromisso (IdRequest) returns (VazioResponse);
 }
@@ -136,6 +170,11 @@ message CriarCompromissoRequest {
   optional string categoria = 7;
 }
 
+message ListarCompromissosRequest {
+  optional bool ativo = 1;
+  bool incluir_inativos = 2;
+}
+
 message AtualizarCompromissoRequest {
   int64 id = 1;
   string descricao = 2;
@@ -145,6 +184,7 @@ message AtualizarCompromissoRequest {
   optional int32 parcelas_totais = 6;
   optional int32 dia_vencimento = 7;
   optional string categoria = 8;
+  optional int32 parcelas_restantes = 9;
 }
 
 message CompromissoResponse {
@@ -160,6 +200,10 @@ message CompromissoResponse {
   bool ativo = 10;
   string data_inicio = 11;
   optional string categoria = 12;
+  optional int64 valor_total_restante_centavos = 13;
+  optional int32 parcela_atual = 14;
+  optional string data_termino_prevista = 15;
+  bool liquidado_no_mes_atual = 16;
 }
 
 message ListarCompromissosResponse {
@@ -197,6 +241,13 @@ message FonteCategoriaProto {
   string percentual = 4;
 }
 
+message ResumoMensalProto {
+  string mes = 1;
+  int64 entradas_centavos = 2;
+  int64 saidas_centavos = 3;
+  int64 fluxo_liquido_centavos = 4;
+}
+
 message AnalisePeriodoResponse {
   string data_inicio = 1;
   string data_fim = 2;
@@ -207,4 +258,9 @@ message AnalisePeriodoResponse {
   repeated DiaAnaliseProto dias = 7;
   repeated FonteCategoriaProto fontes_entrada = 8;
   repeated FonteCategoriaProto fontes_saida = 9;
+  int64 entradas_mensais_centavos = 10;
+  int64 entradas_diarias_centavos = 11;
+  int64 saidas_mensais_centavos = 12;
+  int64 saidas_diarias_centavos = 13;
+  repeated ResumoMensalProto resumo_mensal = 14;
 }
